@@ -16,6 +16,7 @@ import {
 	Loader2,
 	MessageCircleReply,
 	Newspaper,
+	PanelRight,
 	Plug,
 	RefreshCw,
 	SkipForward,
@@ -457,6 +458,25 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	const idx = Math.max(0, pk ? items.findIndex((i) => i.pk === pk) : 0);
 	const item = items[idx];
 	const [toast, setToast] = useState<Toast>(null);
+	// copilot: the chat is read in WhatsApp Desktop, opened beside; here only the list and what to do
+	const [copilot, setCopilot] = useState(() => {
+		try {
+			return localStorage.getItem("zap.copilot") === "1";
+		} catch {
+			return false;
+		}
+	});
+	const toggleCopilot = () =>
+		setCopilot((v) => {
+			try {
+				localStorage.setItem("zap.copilot", v ? "0" : "1");
+			} catch {}
+			return !v;
+		});
+	const openPk = copilot ? item?.pk : undefined;
+	useEffect(() => {
+		if (openPk) api.open(openPk, true).catch(() => {});
+	}, [openPk]);
 	// Limpeza: tick several, A clears them all (only zapzero's list; lastPk 0 = a chat with no synced message)
 	const bulk = view.kind === "cat" && view.id === "limpeza";
 	const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -617,6 +637,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				s: () => act("skip"),
 				i: () => act("ignore"),
 				o: () => item && api.open(item.pk),
+				p: toggleCopilot,
 				z: undoToast,
 			};
 			// 1–9: pick that choice in the draft's first open [slot]
@@ -636,7 +657,12 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	if (!inbox.data) return <Blank title={t("Lendo…")}>{t("Carregando o inbox do Mac.")}</Blank>;
 	return (
 		<>
-			<section className="hidden w-[360px] shrink-0 flex-col border-r border-line bg-panel lg:flex">
+			<section
+				className={clsx(
+					"shrink-0 flex-col border-r border-line bg-panel",
+					copilot ? "flex w-[280px]" : "hidden w-[360px] lg:flex",
+				)}
+			>
 				<header className="flex items-baseline justify-between px-5 pt-5 pb-3">
 					<h1 className="text-[15px] font-semibold tracking-tight">{t(label)}</h1>
 					<span className="text-xs tabular-nums text-faint">{items.length}</span>
@@ -736,6 +762,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						position={tf("{a} de {b}", { a: idx + 1, b: items.length })}
 						act={act}
 						handle={focusRef}
+						copilot={copilot}
+						toggleCopilot={toggleCopilot}
 					/>
 				) : (
 					<Blank title={t("Nada aqui")}>{t("Escolha outra categoria.")}</Blank>
@@ -765,12 +793,16 @@ function Focus({
 	position,
 	act,
 	handle,
+	copilot,
+	toggleCopilot,
 }: {
 	item: Item;
 	areaLabel?: string;
 	position: string;
 	act: (kind: DecisionKind, text?: string, event?: boolean, invite?: string[]) => void;
 	handle: RefObject<FocusHandle | null>;
+	copilot: boolean;
+	toggleCopilot: () => void;
 }) {
 	const chat = useQuery({
 		queryKey: ["chat", item.pk, item.lastPk],
@@ -902,13 +934,27 @@ function Focus({
 						{item.phone && !item.name.includes(item.phone) ? ` · +${item.phone}` : ""}
 					</div>
 				</div>
+				<Btn onClick={toggleCopilot} k="P">
+					<PanelRight className="size-4" /> {copilot ? t("Ver conversa aqui") : t("Copiloto")}
+				</Btn>
 				<Btn onClick={() => api.open(item.pk)} k="O">
 					<ExternalLink className="size-4" /> {t("Ir para conversa")}
 				</Btn>
 				<span className="text-xs tabular-nums text-faint">{position}</span>
 			</header>
 
-			<div ref={scroller} className="min-h-0 flex-1 overflow-y-auto bg-sunken px-6 py-4">
+			{copilot && (
+				<div className="px-6 pt-4 text-[13px] text-muted">
+					{t("A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.")}{" "}
+					<span className="text-faint">
+						{item.phone ? "" : t("(sem número: procure a conversa lá)")}
+					</span>
+				</div>
+			)}
+			<div
+				ref={scroller}
+				className={clsx("min-h-0 flex-1 overflow-y-auto bg-sunken px-6 py-4", copilot && "hidden")}
+			>
 				{chat.isLoading && <Loader2 className="mx-auto size-4 animate-spin text-faint" />}
 				{chat.data?.length === 0 && (
 					<div className="py-10 text-center text-sm text-faint">
@@ -946,7 +992,7 @@ function Focus({
 				</div>
 			</div>
 
-			<footer className="border-t border-line bg-panel px-6 py-4">
+			<footer className={clsx("border-line bg-panel px-6 py-4", copilot ? "flex-1" : "border-t")}>
 				{!cleanup && (
 					<div className="mx-auto max-w-3xl">
 						{ev.data &&

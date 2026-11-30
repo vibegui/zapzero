@@ -212,6 +212,11 @@ const EN: Record<string, string> = {
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
+	Copiloto: "Copilot",
+	"Ver conversa aqui": "Show chat here",
+	"A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.":
+		"The chat is open in WhatsApp, beside this. Here, only what to do.",
+	"(sem número: procure a conversa lá)": "(no number: find the chat there)",
 	"Arquivar tira daqui e arquiva no WhatsApp (abre a conversa e clica em Arquivar lá).":
 		"Archive removes it here and archives it in WhatsApp (opens the chat and clicks Archive there).",
 	"Responder abre a conversa no WhatsApp com o texto escrito. Só sai quando você aperta Enter lá.":

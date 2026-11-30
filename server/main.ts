@@ -151,12 +151,16 @@ app.get("/api/inbox", (c) => {
 });
 
 app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30)));
-// opens the chat in WhatsApp Desktop, nothing typed: the owner looks before deciding
+// opens the chat in WhatsApp Desktop, nothing typed: the owner looks before deciding.
+// ?bg=1 (copilot): WhatsApp shows it behind, the panel keeps the keyboard so J/K never type in WhatsApp
 app.post("/api/open/:pk", (c) => {
 	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
 	if (!chat) return c.json({ error: "chat" }, 404);
+	const g = c.req.query("bg") ? ["-g"] : [];
 	Bun.spawnSync(
-		chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
+		chat.phone
+			? ["open", ...g, `whatsapp://send?phone=${chat.phone}`]
+			: ["open", ...g, "-a", "WhatsApp"],
 	);
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
