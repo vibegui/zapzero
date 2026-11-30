@@ -173,6 +173,22 @@ if (!process.argv.includes("--no-launchd")) {
 	console.log("  – skipped launchd: start it with `bun run start`");
 }
 
+// `zapzero` on the PATH: the same CLI an app install links (llms.txt, "Connect your Claude"), here running this repo
+{
+	const bin = `${homedir()}/.local/bin`;
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(
+		`${bin}/zapzero`,
+		`#!/bin/sh\nexec bun --cwd "${process.cwd()}" server/main.ts "$@"\n`,
+		{
+			mode: 0o755,
+		},
+	);
+	ok(
+		`CLI: ${bin}/zapzero (try \`zapzero api inbox\`)${process.env.PATH?.includes(bin) ? "" : `; add ${bin} to your PATH`}`,
+	);
+}
+
 // Claude Code skill: lets Claude call zapzero from any session (`zap api …`). A link, so it follows the repo.
 if (existsSync(`${homedir()}/.claude`)) {
 	const dest = `${homedir()}/.claude/skills/zapzero`;
