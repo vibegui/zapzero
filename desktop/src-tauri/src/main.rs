@@ -265,7 +265,7 @@ fn main() {
                     id => {
                         if let Some(pk) = id.strip_prefix("chat:") {
                             // copilot: the chat opens in WhatsApp, the panel shows only what to do
-                            show(app, Some(&format!("/c/urgente?pk={pk}&copilot=1")));
+                            show(app, Some(&format!("/c/urgente?pk={pk}")));
                         }
                     }
                 })

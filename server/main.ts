@@ -183,16 +183,6 @@ app.post("/api/copilot", async (c) => {
 	return c.json({ ok: true, panel: Date.now() - polled < 10_000 });
 });
 
-// read-only: an image file from WhatsApp's own Message folder, never a path from the request
-app.get("/api/media/:pk", (c) => {
-	const f = wa.mediaFile(Number(c.req.param("pk")));
-	if (!f) return c.json({ error: "media" }, 404);
-	// a raw Response skips the CORS headers set by the middleware: without them the Studio iframe can't read it
-	return new Response(Bun.file(f), {
-		headers: { "cache-control": "private, max-age=86400", "access-control-allow-origin": "*" },
-	});
-});
-
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 /** E-mails we may invite for a chat: the macOS contact's, and any the person wrote in the chat. Lowercase. */

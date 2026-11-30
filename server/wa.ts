@@ -1,6 +1,6 @@
 // Reads the read-only snapshot of WhatsApp Desktop's database. Never touches the app's own files except to copy them.
 import { Database } from "bun:sqlite";
-import { existsSync, renameSync, rmSync, statSync } from "node:fs";
+import { renameSync, rmSync, statSync } from "node:fs";
 import { DATA, WA_DIR } from "./env.ts";
 
 const COCOA = 978307200;
@@ -205,32 +205,11 @@ export type Message = {
 	at: number;
 	who: string;
 	text: string;
-	/** an image or sticker the Mac has on disk: GET /api/media/<pk> */
+	/** an image or sticker (the text says [imagem]) */
 	media?: true;
 };
 
-const MEDIA = `${WA_DIR}/Message/`;
 const IMAGE = new Set([1, 15]);
-
-/** Where an image or sticker of this message lives on disk (full file, else its thumbnail), inside WhatsApp's Message folder only. */
-export function mediaFile(msgPk: number): string | null {
-	if (snapshotAt() == null) return null;
-	const db = open();
-	const r = db
-		.query<{ kind: number; file: string | null; thumb: string | null }, [number]>(
-			`select m.ZMESSAGETYPE kind, i.ZMEDIALOCALPATH file, i.ZXMPPTHUMBPATH thumb
-			from ZWAMESSAGE m join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM where m.Z_PK = ?`,
-		)
-		.get(msgPk);
-	db.close();
-	if (!r || !IMAGE.has(r.kind)) return null;
-	for (const rel of [r.file, r.thumb]) {
-		if (!rel || rel.includes("..")) continue;
-		const f = MEDIA + rel;
-		if (existsSync(f)) return f;
-	}
-	return null;
-}
 
 /** Last n content messages of a chat, oldest first. */
 export function messages(pk: number, n = 20): Message[] {

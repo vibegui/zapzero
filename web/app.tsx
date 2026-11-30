@@ -17,7 +17,6 @@ import {
 	Loader2,
 	MessageCircleReply,
 	Newspaper,
-	PanelRight,
 	Plug,
 	RefreshCw,
 	SkipForward,
@@ -50,7 +49,7 @@ import {
 	type Item,
 	TOKEN,
 } from "./api.ts";
-import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
+import { lang, setLang, t, tf, tReason } from "./i18n.ts";
 import { emailsIn, fill, hasTime, type Slot, slots } from "./slots.ts";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
@@ -85,7 +84,7 @@ export function Shell() {
 	// narrow window: the left menu (categories, areas, the other screens) is a drawer behind "Filtros"
 	const [menu, setMenu] = useState(false);
 	const path = useRouterState({ select: (s) => s.location.pathname });
-	// an agent asked to show a chat (POST /api/copilot): go there in copilot
+	// an agent asked to show a chat (POST /api/copilot): go there
 	const navigate = useNavigate();
 	const goto = useQuery({
 		queryKey: ["goto"],
@@ -100,7 +99,7 @@ export function Shell() {
 		seen.current = g.at;
 		const cat =
 			inbox.data?.categories.find((c) => c.items.some((i) => i.pk === g.pk))?.id ?? "urgente";
-		navigate({ to: "/c/$cat", params: { cat }, search: { pk: g.pk, copilot: true } });
+		navigate({ to: "/c/$cat", params: { cat }, search: { pk: g.pk } });
 	}, [goto.data, inbox.data, navigate]);
 	// before any child renders, so the first paint is already in the right language
 	setLang(inbox.data?.lang ?? "pt");
@@ -167,10 +166,6 @@ export function Shell() {
 		</div>
 	);
 }
-
-/** Under a shown photo, drop its "[imagem]" tag and keep only the caption. */
-const bubbleText = (m: { media?: true; text: string }) =>
-	m.media ? m.text.replace(/^\[(imagem|sticker)\]\s*/, "") : m.text;
 
 function Blank({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -537,15 +532,7 @@ function viewItems(inbox: Inbox | undefined, view: View): { label: string; items
 	return { label: inbox.areas.find((a) => a.id === view.id)?.label ?? view.id, items };
 }
 
-export function Category({
-	view,
-	pk,
-	copilot: asked,
-}: {
-	view: View;
-	pk?: number;
-	copilot?: true;
-}) {
+export function Category({ view, pk }: { view: View; pk?: number }) {
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const inbox = useInbox();
@@ -559,28 +546,8 @@ export function Category({
 	// narrow: no pk = the list; a pk = that chat's screen
 	const item = narrow && !pk ? undefined : items[idx];
 	const [toast, setToast] = useState<Toast>(null);
-	// copilot: the chat is read in WhatsApp Desktop, opened beside; here only the list and what to do
-	const [copilot, setCopilot] = useState(() => {
-		try {
-			if (asked) localStorage.setItem("zap.copilot", "1");
-			// default: the chat is read in WhatsApp itself; P shows it here (e.g. from the phone, no WhatsApp beside)
-			return asked || localStorage.getItem("zap.copilot") !== "0";
-		} catch {
-			return true;
-		}
-	});
-	const toggleCopilot = () =>
-		setCopilot((v) => {
-			try {
-				localStorage.setItem("zap.copilot", v ? "0" : "1");
-			} catch {}
-			return !v;
-		});
-	// the menu bar can turn it on while the window is already open
-	useEffect(() => {
-		if (asked) setCopilot(true);
-	}, [asked]);
-	const openPk = copilot ? item?.pk : undefined;
+	// the chat is read in WhatsApp Desktop, opened beside; the panel shows only the list and what to do
+	const openPk = item?.pk;
 	useEffect(() => {
 		if (openPk) api.open(openPk, true).catch(() => {});
 	}, [openPk]);
@@ -750,7 +717,6 @@ export function Category({
 				s: () => act("skip"),
 				i: () => act("ignore"),
 				o: () => item && api.open(item.pk),
-				p: toggleCopilot,
 				z: undoToast,
 			};
 			// 1–9: pick that choice in the draft's first open [slot]
@@ -773,13 +739,7 @@ export function Category({
 			<section
 				className={clsx(
 					"shrink-0 flex-col border-r border-line bg-panel",
-					narrow
-						? item
-							? "hidden"
-							: "flex w-full"
-						: copilot
-							? "flex w-[280px]"
-							: "hidden w-[360px] lg:flex",
+					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[280px]",
 				)}
 			>
 				<header className="flex items-baseline justify-between px-5 pt-5 pb-3">
@@ -896,8 +856,6 @@ export function Category({
 						position={tf("{a} de {b}", { a: idx + 1, b: items.length })}
 						act={act}
 						handle={focusRef}
-						copilot={copilot}
-						toggleCopilot={toggleCopilot}
 						back={narrow ? () => select(undefined) : undefined}
 					/>
 				) : (
@@ -928,8 +886,6 @@ function Focus({
 	position,
 	act,
 	handle,
-	copilot,
-	toggleCopilot,
 	back,
 }: {
 	item: Item;
@@ -937,8 +893,6 @@ function Focus({
 	position: string;
 	act: (kind: DecisionKind, text?: string, event?: boolean, invite?: string[]) => void;
 	handle: RefObject<FocusHandle | null>;
-	copilot: boolean;
-	toggleCopilot: () => void;
 	/** narrow window: back to the list */
 	back?: () => void;
 }) {
@@ -983,7 +937,6 @@ function Focus({
 	const newGuests = emails.filter((e) => ev.data && !ev.data.guests.includes(e));
 	const asksEmail = /e-?mail/i.test(text);
 	const box = useRef<HTMLTextAreaElement>(null);
-	const scroller = useRef<HTMLDivElement>(null);
 	const redraft = useMutation({
 		mutationFn: () => api.draft(item.pk),
 		onSuccess: (r) => setText(r.text),
@@ -1005,11 +958,6 @@ function Focus({
 		setText(next);
 		if (slots(next).length === 0) compose.mutate(form.current);
 	};
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom when messages arrive
-	useEffect(() => {
-		scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
-	}, [chat.data]);
 
 	const reply = () => {
 		const el = box.current;
@@ -1050,16 +998,6 @@ function Focus({
 		redraft: () => redraft.mutate(),
 	};
 
-	const days = useMemo(() => {
-		let lastDay = "";
-		return (chat.data ?? []).map((m) => {
-			const d = new Date(m.at).toLocaleDateString(locale(), { day: "2-digit", month: "short" });
-			const show = d !== lastDay;
-			lastDay = d;
-			return { m, day: show ? d : null };
-		});
-	}, [chat.data]);
-
 	return (
 		<>
 			<header className="flex items-center gap-3 border-b border-line px-6 py-4">
@@ -1082,10 +1020,6 @@ function Focus({
 						{item.phone && !item.name.includes(item.phone) ? ` · +${item.phone}` : ""}
 					</div>
 				</div>
-				<Btn onClick={toggleCopilot} k="P">
-					<PanelRight className="size-4" />{" "}
-					<span className="max-md:hidden">{copilot ? t("Ver conversa aqui") : t("Copiloto")}</span>
-				</Btn>
 				<Btn onClick={() => api.open(item.pk)} k="O">
 					<ExternalLink className="size-4" />{" "}
 					<span className="max-md:hidden">{t("Ir para conversa")}</span>
@@ -1093,61 +1027,13 @@ function Focus({
 				<span className="text-xs tabular-nums text-faint max-md:hidden">{position}</span>
 			</header>
 
-			{copilot && (
-				<div className="px-6 pt-4 text-[13px] text-muted">
-					{t("A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.")}{" "}
-					<span className="text-faint">
-						{item.phone ? "" : t("(sem número: procure a conversa lá)")}
-					</span>
-				</div>
-			)}
-			<div
-				ref={scroller}
-				className={clsx("min-h-0 flex-1 overflow-y-auto bg-sunken px-6 py-4", copilot && "hidden")}
-			>
-				{chat.isLoading && <Loader2 className="mx-auto size-4 animate-spin text-faint" />}
-				{chat.data?.length === 0 && (
-					<div className="py-10 text-center text-sm text-faint">
-						{t("O Mac não tem o texto desta conversa (só sincroniza ~3 meses).")}
-					</div>
-				)}
-				<div className="mx-auto flex max-w-2xl flex-col gap-1.5">
-					{days.map(({ m, day }) => (
-						<div key={m.pk} className="contents">
-							{day && <div className="my-2 text-center text-[11px] text-faint">{day}</div>}
-							<div
-								className={clsx(
-									"max-w-[80%] rounded-2xl px-3.5 py-2 text-[14px] leading-snug shadow-[0_1px_0_rgba(0,0,0,.04)]",
-									m.mine
-										? "self-end rounded-br-md bg-bubble-me"
-										: "self-start rounded-bl-md bg-bubble-them",
-								)}
-							>
-								{item.group && !m.mine && (
-									<div className="mb-0.5 text-[11px] font-medium text-accent">{m.who}</div>
-								)}
-								{m.media && <Media pk={m.pk} />}
-								{bubbleText(m) && (
-									<div className="whitespace-pre-wrap break-words">{linkify(bubbleText(m))}</div>
-								)}
-								<div className="mt-0.5 text-right text-[10px] text-faint">
-									{new Date(m.at).toLocaleTimeString(locale(), {
-										hour: "2-digit",
-										minute: "2-digit",
-									})}
-								</div>
-							</div>
-						</div>
-					))}
-				</div>
+			<div className="bg-panel px-6 pt-4 text-[13px] text-muted">
+				{t("A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.")}{" "}
+				<span className="text-faint">
+					{item.phone ? "" : t("(sem número: procure a conversa lá)")}
+				</span>
 			</div>
-
-			<footer
-				className={clsx(
-					"border-line bg-panel px-6 py-4",
-					copilot ? "min-h-0 flex-1 overflow-y-auto" : "border-t",
-				)}
-			>
+			<footer className="min-h-0 flex-1 overflow-y-auto border-line bg-panel px-6 py-4">
 				{!cleanup && (
 					<div className="mx-auto max-w-3xl">
 						{ev.data &&
@@ -1604,42 +1490,6 @@ export function VoiceScreen() {
 			</div>
 		</section>
 	);
-}
-
-function Media({ pk }: { pk: number }) {
-	const q = useQuery({
-		queryKey: ["media", pk],
-		queryFn: () => api.media(pk),
-		staleTime: Infinity,
-	});
-	if (q.isError) return null;
-	if (!q.data) return <div className="h-40 w-56 animate-pulse rounded-lg bg-sunken" />;
-	return (
-		<a href={q.data} target="_blank" rel="noreferrer">
-			<img src={q.data} alt="" className="mb-1 max-h-72 max-w-full rounded-lg object-contain" />
-		</a>
-	);
-}
-
-/** URLs in a message become links; the rest stays text (never HTML). */
-function linkify(text: string) {
-	let at = 0;
-	return text.split(/(https?:\/\/[^\s<>"]+)/g).map((part, n) => {
-		at += part.length;
-		return n % 2 ? (
-			<a
-				key={at}
-				href={part}
-				target="_blank"
-				rel="noreferrer"
-				className="break-all text-accent underline"
-			>
-				{part}
-			</a>
-		) : (
-			part
-		);
-	});
 }
 
 /** Each tag gets its own hue, spaced by the golden angle in creation order so neighbours never look alike. */
