@@ -82,6 +82,16 @@ body {
 #root {
 	height: 100%;
 }
+/* an app, not a page: each screen scrolls its own column, never sideways (classic macOS scrollbars
+   would otherwise turn every overflow-y box into a sideways scroll too) */
+html,
+body,
+#root {
+	overflow: hidden;
+}
+.overflow-y-auto {
+	overflow-x: hidden;
+}
 kbd {
 	font-family: ui-monospace, "SF Mono", Menlo, monospace;
 	font-size: 10px;

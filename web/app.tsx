@@ -123,7 +123,10 @@ export function Shell() {
 		<div className="flex h-full min-h-0">
 			<Sidebar inbox={inbox.data} open={menu} close={() => setMenu(false)} />
 			<main className="flex min-w-0 flex-1 flex-col">
-				<div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden">
+				<div
+					data-tauri-drag-region
+					className="flex items-center gap-2 border-b border-line px-3 py-2 in-[.app]:pl-20 md:hidden"
+				>
 					<button
 						type="button"
 						onClick={() => setMenu(true)}
@@ -173,7 +176,10 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 				open ? "fixed inset-y-0 left-0 z-40 flex shadow-xl" : "hidden",
 			)}
 		>
-			<div className="flex items-center gap-2 px-5 pt-5 pb-4">
+			<div
+				data-tauri-drag-region
+				className="flex items-center gap-2 px-5 pt-5 pb-4 in-[.app]:pt-11"
+			>
 				<div className="grid size-7 place-items-center rounded-lg bg-accent text-accent-ink">
 					<MessageCircleReply className="size-4" />
 				</div>
@@ -1109,7 +1115,12 @@ function Focus({
 				</div>
 			</div>
 
-			<footer className={clsx("border-line bg-panel px-6 py-4", copilot ? "flex-1" : "border-t")}>
+			<footer
+				className={clsx(
+					"border-line bg-panel px-6 py-4",
+					copilot ? "min-h-0 flex-1 overflow-y-auto" : "border-t",
+				)}
+			>
 				{!cleanup && (
 					<div className="mx-auto max-w-3xl">
 						{ev.data &&

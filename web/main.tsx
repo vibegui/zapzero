@@ -17,6 +17,9 @@ import { DigestScreen } from "./digest.tsx";
 import { StatsScreen } from "./stats.tsx";
 import "./styles.css";
 
+// inside zapzero.app: no title bar, so the top bar leaves room for the window buttons and drags the window
+if ("__TAURI_INTERNALS__" in window) document.documentElement.classList.add("app");
+
 // On first load the hash history appends the page's own query (?t=…) to the hash's: "535?t=…". Read the number.
 const pkSearch = (s: Record<string, unknown>): { pk?: number; copilot?: true } => {
 	const pk = Number.parseInt(String(s.pk ?? ""), 10);

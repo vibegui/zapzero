@@ -221,7 +221,7 @@ fn main() {
             }
             app.manage(Server(Mutex::new(child)));
 
-            let window =
+            let builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("zapzero")
                     // mobile first: a tall, narrow window that sits beside WhatsApp
@@ -231,8 +231,13 @@ fn main() {
                     .on_new_window(|url, _| {
                         external(&url);
                         NewWindowResponse::Deny
-                    })
-                    .build()?;
+                    });
+            // no title bar: the panel reaches the top, its top bar drags the window (capabilities/panel.json)
+            #[cfg(target_os = "macos")]
+            let builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+            let window = builder.build()?;
             // closing the window hides it: the menu bar icon keeps counting
             let w = window.clone();
             window.on_window_event(move |e| {
