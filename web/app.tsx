@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import {
 	Archive,
@@ -84,6 +84,7 @@ export function Shell() {
 	const inbox = useInbox();
 	// narrow window: the left menu (categories, areas, the other screens) is a drawer behind "Filtros"
 	const [menu, setMenu] = useState(false);
+	const path = useRouterState({ select: (s) => s.location.pathname });
 	// an agent asked to show a chat (POST /api/copilot): go there in copilot
 	const navigate = useNavigate();
 	const goto = useQuery({
@@ -134,7 +135,29 @@ export function Shell() {
 					>
 						<SlidersHorizontal className="size-4" /> {t("Filtros")}
 					</button>
-					<span className="flex-1 text-right text-sm font-semibold tracking-tight">zapzero</span>
+					{/* the two main screens, always one tap away */}
+					<nav className="ml-auto flex rounded-lg bg-sunken p-0.5 text-sm">
+						{(
+							[
+								["/c/$cat", t("Conversas")],
+								["/agenda", t("Pendências")],
+							] as const
+						).map(([to, label]) => (
+							<Link
+								key={to}
+								to={to}
+								params={{ cat: "urgente" }}
+								className={clsx(
+									"rounded-md px-2.5 py-1",
+									(to === "/agenda") === (path === "/agenda")
+										? "bg-panel text-ink shadow-sm"
+										: "text-muted hover:text-ink",
+								)}
+							>
+								{label}
+							</Link>
+						))}
+					</nav>
 				</div>
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">

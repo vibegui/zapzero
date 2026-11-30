@@ -86,11 +86,8 @@ fn show(app: &AppHandle, path: Option<&str>) {
     };
     if let Some(p) = path {
         let t = token().unwrap_or_default();
-        if let Ok(url) = Url::parse(&format!(
-            "http://127.0.0.1:{}{p}{}t={t}",
-            port(),
-            if p.contains('?') { "&" } else { "?" }
-        )) {
+        // the panel routes by hash: /c/… as a real path would load its ./assets from /c/assets and stay blank
+        if let Ok(url) = Url::parse(&format!("http://127.0.0.1:{}/?t={t}#{p}", port())) {
             let _ = w.navigate(url);
         }
     }

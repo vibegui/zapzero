@@ -211,6 +211,7 @@ const EN: Record<string, string> = {
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
 	Filtros: "Filters",
+	Conversas: "Chats",
 	Fechar: "Close",
 	"Voltar para a lista": "Back to the list",
 	"Copia um pedido para o seu Claude. Cole no Claude Code.":
