@@ -24,4 +24,4 @@ Goal: a skill + a self-contained app anyone can plug into their own WhatsApp Des
 
 - Baileys / unofficial WhatsApp Web clients: they risk a ban.
 - Writing to the app's database: it belongs to WhatsApp; changing it desyncs and can corrupt it.
-- Driving WhatsApp Desktop through Accessibility (clicks, keystrokes, menus): it takes over the owner's mouse and keyboard and can type into the wrong window. Archiving and marking as read stay with the owner, in WhatsApp; zapzero only records the decision.
+- Driving WhatsApp Desktop through Accessibility, beyond archive on click. Archive (allowed Nov 30 2026) opens the chat by its link, checks the header, and clicks Chat > Archive: never a keystroke or typed text. Sending and marking as read stay with the owner.

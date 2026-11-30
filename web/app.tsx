@@ -550,7 +550,12 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						? tf("Aberto no WhatsApp: aperte Enter lá para enviar a {name}", { name })
 						: tf("Texto copiado: cole na conversa com {name}", { name })
 					: b.kind === "archive"
-						? tf("{name}: marcada para arquivar", { name })
+						? r.archived === "ARCHIVED" || r.archived === null
+							? tf("{name}: arquivada no WhatsApp", { name })
+							: tf("{name}: saiu daqui, mas não arquivei no WhatsApp ({why})", {
+									name,
+									why: r.archived.replace(/^(SKIP|ERR) /, ""),
+								})
 						: b.kind === "ignore"
 							? tf("{name}: ignorada para sempre", { name })
 							: b.kind === "done"
@@ -1097,7 +1102,9 @@ function Focus({
 				</div>
 				<div className="mx-auto mt-2 max-w-3xl text-[11px] text-faint">
 					{cleanup
-						? t("Arquivar tira daqui; no WhatsApp, arquive você mesmo.")
+						? t(
+								"Arquivar tira daqui e arquiva no WhatsApp (abre a conversa e clica em Arquivar lá).",
+							)
 						: t(
 								"Responder abre a conversa no WhatsApp com o texto escrito. Só sai quando você aperta Enter lá.",
 							)}{" "}

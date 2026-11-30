@@ -6,6 +6,7 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
+import { archiveInWhatsApp } from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -244,6 +245,9 @@ app.post("/api/decide", async (c) => {
 	}
 	const draft = kind === "reply" ? (store.drafts().get(pk)?.text ?? null) : null;
 	store.decide(pk, lastPk, kind, text ?? null, draft);
+	// the owner's click is the approval; archive.ts holds the lock (no keystrokes, header must match)
+	const archived = kind === "archive" && !chat.archived ? await archiveInWhatsApp(chat) : null;
+	if (archived && archived !== "ARCHIVED") console.log(`archive pk ${pk}: ${archived}`);
 	let event = false;
 	// a call agreed earlier in the chat, waiting on the invite: independent of what this reply says
 	const inv =
@@ -278,7 +282,7 @@ app.post("/api/decide", async (c) => {
 			),
 		);
 	}
-	return c.json({ ok: true, via, event });
+	return c.json({ ok: true, via, event, archived });
 });
 
 // The chat's latest calendar event, so the panel can offer adding the e-mail the person sent afterwards.

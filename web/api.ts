@@ -83,7 +83,14 @@ export const api = {
 		text?: string;
 		event?: boolean;
 		invite?: string[];
-	}) => call<{ ok: true; via: "whatsapp" | "clipboard" | null; event: boolean }>("decide", b),
+	}) =>
+		call<{
+			ok: true;
+			via: "whatsapp" | "clipboard" | null;
+			event: boolean;
+			/** archive only: "ARCHIVED" or why WhatsApp was left as is */
+			archived: string | null;
+		}>("decide", b),
 	undo: (b: { pk: number; lastPk: number }) => call<{ ok: true }>("undo", b),
 	decideMany: (b: { kind: "archive" | "done"; items: { pk: number; lastPk: number }[] }) =>
 		call<{ ok: true; n: number }>("decide/many", b),

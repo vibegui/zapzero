@@ -121,7 +121,9 @@ const EN: Record<string, string> = {
 	"Aberto no WhatsApp: aperte Enter lá para enviar a {name}":
 		"Opened in WhatsApp: press Enter there to send to {name}",
 	"Texto copiado: cole na conversa com {name}": "Text copied: paste it in the chat with {name}",
-	"{name}: marcada para arquivar": "{name}: marked to archive",
+	"{name}: arquivada no WhatsApp": "{name}: archived in WhatsApp",
+	"{name}: saiu daqui, mas não arquivei no WhatsApp ({why})":
+		"{name}: removed here, but not archived in WhatsApp ({why})",
 	"{n} marcadas para arquivar": "{n} marked to archive",
 	"{n} resolvidas": "{n} done",
 	"Marcar todas": "Select all",
@@ -210,8 +212,8 @@ const EN: Record<string, string> = {
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
-	"Arquivar tira daqui; no WhatsApp, arquive você mesmo.":
-		"Archive removes it here; archive it in WhatsApp yourself.",
+	"Arquivar tira daqui e arquiva no WhatsApp (abre a conversa e clica em Arquivar lá).":
+		"Archive removes it here and archives it in WhatsApp (opens the chat and clicks Archive there).",
 	"Responder abre a conversa no WhatsApp com o texto escrito. Só sai quando você aperta Enter lá.":
 		"Reply opens the chat in WhatsApp with the text typed in. It only goes out when you press Enter there.",
 	edita: "edit",
