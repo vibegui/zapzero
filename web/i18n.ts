@@ -205,6 +205,7 @@ const EN: Record<string, string> = {
 	"· recebe o convite do Google por e-mail": "· gets the Google invite by email",
 	"Responder no WhatsApp": "Reply in WhatsApp",
 	Arquivar: "Archive",
+	"Arquivar {name}": "Archive {name}",
 	"Novo rascunho": "New draft",
 	Resolvida: "Done",
 	Pular: "Skip",

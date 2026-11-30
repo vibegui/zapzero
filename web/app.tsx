@@ -488,9 +488,10 @@ export function Category({
 	const [copilot, setCopilot] = useState(() => {
 		try {
 			if (asked) localStorage.setItem("zap.copilot", "1");
-			return asked || localStorage.getItem("zap.copilot") === "1";
+			// default: the chat is read in WhatsApp itself; P shows it here (e.g. from the phone, no WhatsApp beside)
+			return asked || localStorage.getItem("zap.copilot") !== "0";
 		} catch {
-			return !!asked;
+			return true;
 		}
 	});
 	const toggleCopilot = () =>
@@ -589,7 +590,8 @@ export function Category({
 						})),
 					},
 			);
-			select(next?.pk);
+			// archiving another row from the list keeps the current chat
+			if (b.pk === item?.pk) select(next?.pk);
 			// the name, read before the item leaves the list
 			return { name: items.find((i) => i.pk === b.pk)?.name ?? "" };
 		},
@@ -776,6 +778,19 @@ export function Category({
 									)}
 								</div>
 							</button>
+							{i.lastPk != null && (
+								<button
+									type="button"
+									title={t("Arquivar")}
+									aria-label={tf("Arquivar {name}", { name: i.name })}
+									onClick={() =>
+										decide.mutate({ pk: i.pk, lastPk: i.lastPk ?? 0, kind: "archive" })
+									}
+									className="mt-2 shrink-0 rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink"
+								>
+									<Archive className="size-3.5" />
+								</button>
+							)}
 						</li>
 					))}
 					{items.length === 0 && (
