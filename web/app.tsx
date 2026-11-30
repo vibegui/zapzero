@@ -67,6 +67,23 @@ export const useInbox = () =>
 
 export function Shell() {
 	const inbox = useInbox();
+	// an agent asked to show a chat (POST /api/copilot): go there in copilot
+	const navigate = useNavigate();
+	const goto = useQuery({
+		queryKey: ["goto"],
+		queryFn: api.goto,
+		refetchInterval: 1500,
+		enabled: !!TOKEN,
+	});
+	const seen = useRef(Date.now() - 30_000);
+	useEffect(() => {
+		const g = goto.data;
+		if (!g?.pk || g.at <= seen.current) return;
+		seen.current = g.at;
+		const cat =
+			inbox.data?.categories.find((c) => c.items.some((i) => i.pk === g.pk))?.id ?? "urgente";
+		navigate({ to: "/c/$cat", params: { cat }, search: { pk: g.pk, copilot: true } });
+	}, [goto.data, inbox.data, navigate]);
 	// before any child renders, so the first paint is already in the right language
 	setLang(inbox.data?.lang ?? "pt");
 	document.documentElement.lang = lang() === "en" ? "en" : "pt-BR";

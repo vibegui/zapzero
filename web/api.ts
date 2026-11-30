@@ -67,6 +67,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 export const api = {
 	inbox: () => call<Inbox>("inbox"),
 	chat: (pk: number) => call<Message[]>(`chat/${pk}`),
+	goto: () => call<{ pk: number; at: number }>("goto"),
 	/** bg: WhatsApp shows the chat behind the panel, which keeps the keyboard (copilot) */
 	open: (pk: number, bg = false) =>
 		call<{ via: "chat" | "app" }>(`open/${pk}${bg ? "?bg=1" : ""}`, {}),

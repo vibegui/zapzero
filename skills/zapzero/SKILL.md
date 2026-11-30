@@ -38,12 +38,10 @@ zap() { bun --cwd "$ZAP" server/main.ts "$@"; }
 zap api inbox | jq '.categories[] | {id, n: (.items | length)}'
 ```
 
-Installed only the app (no repo, no link)? Same routes over HTTP; the token goes from its file into the header and is never printed:
+Installed only the app? Its server is the same CLI: `zapzero api …` once `zapzero` is on the PATH (llms.txt, "Connect your Claude", links it). So:
 
 ```bash
-zap() { [ "$1" = api ] && shift; local t; t=$(cat "$HOME/Library/Application Support/zap/token")
-  if [ -n "$2" ]; then curl -sf -H "x-zap-token: $t" -H 'content-type: application/json' -d "$2" "http://127.0.0.1:8810/api/$1"
-  else curl -sf -H "x-zap-token: $t" "http://127.0.0.1:8810/api/$1"; fi; }
+command -v zapzero >/dev/null && zap() { zapzero "$@"; }
 ```
 
 `zap api <route>` is a GET; `zap api <route> '<json>'` is a POST. Exit code 1 on an error.
@@ -64,7 +62,19 @@ zap() { [ "$1" = api ] && shift; local t; t=$(cat "$HOME/Library/Application Sup
 | `decide '{…,"kind":"reply","text":"…","event":true}'` | same reply, and zapzero asks the owner's Claude to put the agreed time in their calendar                                                                                                                                                          |
 | `event/<pk>` · `event/invite '{"pk":…,"email":"…"}'`  | the chat's latest calendar event; add a guest the other person wrote in the chat (their Claude edits the event)                                                                                                                                   |
 | `undo '{"pk":…,"lastPk":…}'`                          | undo a decision (`lastPk: 0` for ignore)                                                                                                                                                                                                          |
+| `copilot '{"pk":…}'`                                  | the open panel jumps to that chat in copilot and WhatsApp shows it; `panel: false` = no panel open (ask the owner to open zapzero)                                                                                                                |
 | `refresh '{}'`                                        | snapshot + triage + drafts now (in the background)                                                                                                                                                                                                |
+
+### "Let's do zapzero" / "vamos fazer zapzero"
+
+The owner wants to clear the queue with you beside them. You are the composer; the panel is where they decide.
+
+1. `zap api inbox`: say how many wait in `urgente`, `semana`, `antigas` (one line), and start with the first `urgente`.
+2. `zap api copilot '{"pk":…}'`: the panel shows that chat in copilot and WhatsApp opens it. If `panel` is false, ask them to open zapzero.
+3. In two or three lines: who it is, what they want (`zap api chat/<pk>`, quote only what's needed) and what you suggest: the draft, a better reply, archive, or done. Improve the draft only when they ask (`draft/<pk> '{"text":"…"}'` saves yours).
+4. They act in the panel (Y opens WhatsApp with the text, they press Enter; A archives). When they say "next" (or "próxima"), re-read `inbox` and go to the next one with `copilot`.
+
+Never decide for them: no `decide` unless they tell you so for that chat.
 
 Good default answer to "what do I need to answer?": the `urgente` items, then `semana`, each as name, why (`reason`, `area`), how long they've waited, and the draft. Brackets in a draft are decisions only the owner makes. `[hoje 14h15 | hoje 16h30]` offers choices (the panel shows buttons, keys 1–9), `[valor?]` asks for a free value. Don't pick for the owner: offer better choices.
 

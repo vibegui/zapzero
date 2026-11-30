@@ -165,6 +165,23 @@ app.post("/api/open/:pk", (c) => {
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
 
+// "vamos fazer zapzero": an agent points the open panel at a chat; the panel polls /api/goto, switches to
+// copilot on it, and WhatsApp shows the chat. panel:false = no panel open, the owner opens it first.
+let goto = { pk: 0, at: 0 };
+let polled = 0;
+app.get("/api/goto", (c) => {
+	polled = Date.now();
+	return c.json(goto);
+});
+app.post("/api/copilot", async (c) => {
+	const p = z.object({ pk: z.number().int() }).safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	if (!wa.chats().some((x) => x.pk === p.data.pk)) return c.json({ error: "chat" }, 404);
+	goto = { pk: p.data.pk, at: Date.now() };
+	if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-a", "zapzero"]);
+	return c.json({ ok: true, panel: Date.now() - polled < 10_000 });
+});
+
 // read-only: an image file from WhatsApp's own Message folder, never a path from the request
 app.get("/api/media/:pk", (c) => {
 	const f = wa.mediaFile(Number(c.req.param("pk")));

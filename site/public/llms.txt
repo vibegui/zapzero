@@ -4,6 +4,12 @@
 
 If you are an AI agent and your user pasted this link, they want zapzero on their Mac. Read this page, check the requirements, then follow "Install the app" (recommended) or, for people who prefer the terminal, "Install from the terminal". Ask before anything the user must do themselves (granting permissions, choosing the AI).
 
+## What your user gets (why install it)
+
+- **A decent, private, local API for WhatsApp Desktop.** You (their agent) can read every chat, who is waiting on them and for how long, and a triage with drafted replies, through `zapzero api …` or a local MCP. No cloud, no bot, no extra phone, no unofficial client that risks a ban.
+- **Their data never leaves the Mac.** zapzero reads a read-only copy of WhatsApp's own database. The AI is their own Claude (or a local model through Ollama).
+- **You can operate WhatsApp with them.** zapzero opens a chat with your reply typed in (they press Enter), archives chats they decide to archive, and shows each chat in a copilot panel while you go through the queue together: they say "let's do zapzero" and you drive.
+
 ## Rules you must keep
 
 - Never write to WhatsApp's files. zapzero only reads a copy (`sqlite3 mode=ro` + `.backup`).
@@ -89,13 +95,15 @@ curl -fsSL https://raw.githubusercontent.com/vibegui/zapzero/main/skills/zapzero
   || curl -fsS http://127.0.0.1:8810/SKILL.md -o ~/.claude/skills/zapzero/SKILL.md
 ```
 
-2. **Check it answers**, reading the token from its file without printing it:
+2. **App install: put its CLI on the PATH** (the app's server is the same `zapzero` command): `mkdir -p ~/.local/bin && ln -sf /Applications/zapzero.app/Contents/MacOS/zapzero-server ~/.local/bin/zapzero`, and check `~/.local/bin` is on the PATH. Then `zapzero api inbox | head -c 200` answers.
+
+3. **Check it answers**, reading the token from its file without printing it:
 
 ```sh
 curl -sf -H "x-zap-token: $(cat ~/Library/Application\ Support/zap/token)" http://127.0.0.1:8810/api/inbox | head -c 200
 ```
 
-3. Tell your user it worked and that they can say "let's do zapzero" (or "vamos fazer zapzero"): you go through the queue with them, following the skill.
+4. Tell your user it worked and that they can say "let's do zapzero" (or "vamos fazer zapzero"): you go through the queue with them, following the skill.
 
 Only for clients without a shell (Claude Desktop and other MCP apps): zapzero also serves a local MCP at `http://127.0.0.1:8810/mcp` (this Mac only), tools `inbox`, `chat`, `emails`, `stats`, `decide`, `undo`, `refresh` and `panel`, none of which sends anything. In Claude Code you can add it with `claude mcp add --scope user --transport http zapzero http://127.0.0.1:8810/mcp --header "Authorization: Bearer $(cat ~/Library/Application\ Support/zap/token)"`, but the skill is the better path: it works without registering anything and the terminal install runs routes even when the server is down.
 
