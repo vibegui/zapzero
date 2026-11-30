@@ -7,6 +7,8 @@ import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
 
 // JXA, run by osascript with the expected name and phone as argv. Read-only until the menu click.
+// The check reads WhatsApp's own Chat menu: its "Block <name>" item names the chat that Chat > Archive acts on.
+// (The window's header is no good: walking the window takes ~40 s and its heading has no readable text.)
 const JXA = `
 function run(argv) {
 	const name = argv[0], phone = argv[1];
@@ -14,23 +16,22 @@ function run(argv) {
 	const LRM = "\\u200e"; // WhatsApp prefixes its own labels with it
 	try {
 		const p = Application("System Events").processes.byName("WhatsApp");
-		for (let i = 0; i < 10; i++) {
+		const menu = () => p.menuBars[0].menuBarItems.byName(LRM + "Chat").menus[0];
+		for (let i = 0; i < 12; i++) {
 			delay(0.5);
-			const w = p.windows[0];
-			const ok = w.entireContents().some((e) => {
-				try {
-					if (e.role() !== "AXHeading") return false;
-					const d = String(e.description() || "").replace(LRM, "").trim();
-					return d === name || (digits(d).length > 7 && digits(d) === phone);
-				} catch { return false; }
+			const ok = menu().menuItems.name().some((n) => {
+				// "Block Ana Souza" / "Bloquear Ana Souza": exactly this name or number after the verb
+				const s = String(n || "").replace(LRM, "").trim();
+				const who = s.slice(s.indexOf(" ") + 1);
+				return who === name || (digits(who).length > 7 && digits(who) === phone);
 			});
 			if (!ok) continue;
-			const item = p.menuBars[0].menuBarItems.byName(LRM + "Chat").menus[0].menuItems.byName(LRM + "Archive");
+			const item = menu().menuItems.byName(LRM + "Archive");
 			if (!item.enabled()) return "SKIP arquivar indisponível (já arquivada?)";
 			item.click();
 			return "ARCHIVED";
 		}
-		return "SKIP o cabeçalho mostra outra conversa";
+		return "SKIP o WhatsApp mostra outra conversa";
 	} catch (e) {
 		return "ERR " + e;
 	}
@@ -70,12 +71,20 @@ export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<s
 	const job = queue.then(async () => {
 		// groups and @lid contacts have no link that opens them without typing in the search
 		if (!chat.phone) return "SKIP sem número: arquive no WhatsApp";
-		Bun.spawnSync(["open", `whatsapp://send?phone=${chat.phone}`]);
-		const r = Bun.spawnSync(["osascript", "-l", "JavaScript", "-e", JXA, chat.name, chat.phone], {
+		// in front: a link opened in the background doesn't switch WhatsApp's chat
+		await Bun.spawn(["open", `whatsapp://send?phone=${chat.phone}`]).exited;
+		// async: the server keeps answering while WhatsApp opens the chat (spawnSync froze the panel)
+		const r = Bun.spawn(["osascript", "-l", "JavaScript", "-e", JXA, chat.name, chat.phone], {
 			stdout: "pipe",
 			stderr: "pipe",
 		});
-		const out = (r.stdout.toString() || r.stderr.toString()).trim() || "ERR sem resposta";
+		const kill = setTimeout(() => r.kill(), 20_000);
+		const [o, e] = await Promise.all([
+			new Response(r.stdout).text(),
+			new Response(r.stderr).text(),
+		]);
+		clearTimeout(kill);
+		const out = (o || e).trim() || "ERR sem resposta";
 		return /assistive|-1719|-25211/i.test(out) ? "ERR sem permissão de Acessibilidade" : out;
 	});
 	queue = job.catch(() => {});
