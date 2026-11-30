@@ -21,7 +21,7 @@ export function DigestScreen() {
 	const d = q.data?.digest;
 	const running = q.data?.running || make.isPending;
 	return (
-		<section className="mx-auto w-full max-w-3xl overflow-y-auto px-6 py-8">
+		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
 					<h1 className="text-[22px] font-semibold tracking-tight">{t("Resumo dos grupos")}</h1>

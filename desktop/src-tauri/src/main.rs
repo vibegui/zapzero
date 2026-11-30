@@ -224,8 +224,9 @@ fn main() {
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("zapzero")
-                    .inner_size(1280.0, 820.0)
-                    .min_inner_size(900.0, 600.0)
+                    // mobile first: a tall, narrow window that sits beside WhatsApp
+                    .inner_size(430.0, 860.0)
+                    .min_inner_size(360.0, 520.0)
                     .on_navigation(|url| !external(url))
                     .on_new_window(|url, _| {
                         external(&url);

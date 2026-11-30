@@ -33,7 +33,7 @@ export function AgendaScreen() {
 		return () => clearInterval(t);
 	}, [booking, qc]);
 	return (
-		<section className="mx-auto w-full max-w-3xl overflow-y-auto px-6 py-8">
+		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<h1 className="text-[22px] font-semibold tracking-tight">{t("Pendências")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{t(
@@ -152,7 +152,7 @@ function Card({ p }: { p: P }) {
 	const done = p.status !== "pending";
 	return (
 		<article className={clsx("rounded-xl border border-line bg-panel p-4", done && "opacity-80")}>
-			<div className="flex items-start gap-3">
+			<div className="flex flex-wrap items-start gap-3">
 				<CalendarDays className="mt-0.5 size-5 shrink-0 text-accent" />
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-baseline gap-x-2">
@@ -216,7 +216,7 @@ function Card({ p }: { p: P }) {
 					)}
 				</div>
 				{!done && (
-					<div className="flex shrink-0 gap-1.5">
+					<div className="flex shrink-0 gap-1.5 max-md:w-full max-md:pl-8">
 						<button
 							type="button"
 							disabled={act.isPending}

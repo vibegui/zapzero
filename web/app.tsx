@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import {
 	Archive,
+	ArrowLeft,
 	BookUser,
 	CalendarDays,
 	ChartLine,
@@ -20,6 +21,7 @@ import {
 	Plug,
 	RefreshCw,
 	SkipForward,
+	SlidersHorizontal,
 	Sparkles,
 	Tag,
 	Undo2,
@@ -36,6 +38,7 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	useSyncExternalStore,
 } from "react";
 import { PROFILE_TOPICS, type Profile } from "../server/profile.ts";
 import {
@@ -63,10 +66,24 @@ const ICONS: Record<CategoryId, typeof Flame> = {
 export const useInbox = () =>
 	useQuery({ queryKey: ["inbox"], queryFn: api.inbox, refetchInterval: 30_000, enabled: !!TOKEN });
 
+// Mobile first: a narrow window (the app beside WhatsApp, or a phone) shows one screen at a time.
+const NARROW = "(max-width: 767px)";
+const useNarrow = () =>
+	useSyncExternalStore(
+		(cb) => {
+			const m = matchMedia(NARROW);
+			m.addEventListener("change", cb);
+			return () => m.removeEventListener("change", cb);
+		},
+		() => matchMedia(NARROW).matches,
+	);
+
 // ---- shell ---------------------------------------------------------------------------------
 
 export function Shell() {
 	const inbox = useInbox();
+	// narrow window: the left menu (categories, areas, the other screens) is a drawer behind "Filtros"
+	const [menu, setMenu] = useState(false);
 	// an agent asked to show a chat (POST /api/copilot): go there in copilot
 	const navigate = useNavigate();
 	const goto = useQuery({
@@ -104,8 +121,18 @@ export function Shell() {
 		);
 	return (
 		<div className="flex h-full min-h-0">
-			<Sidebar inbox={inbox.data} />
+			<Sidebar inbox={inbox.data} open={menu} close={() => setMenu(false)} />
 			<main className="flex min-w-0 flex-1 flex-col">
+				<div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden">
+					<button
+						type="button"
+						onClick={() => setMenu(true)}
+						className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted hover:bg-sunken hover:text-ink"
+					>
+						<SlidersHorizontal className="size-4" /> {t("Filtros")}
+					</button>
+					<span className="flex-1 text-right text-sm font-semibold tracking-tight">zapzero</span>
+				</div>
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
@@ -130,7 +157,7 @@ function Blank({ title, children }: { title: string; children: ReactNode }) {
 	);
 }
 
-function Sidebar({ inbox }: { inbox?: Inbox }) {
+function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: () => void }) {
 	const qc = useQueryClient();
 	const refresh = useMutation({
 		mutationFn: api.refresh,
@@ -138,12 +165,29 @@ function Sidebar({ inbox }: { inbox?: Inbox }) {
 	});
 	const cost = inbox?.spend24h.reduce((s, x) => s + x.cost, 0) ?? 0;
 	return (
-		<nav className="hidden w-60 shrink-0 flex-col border-r border-line bg-sunken md:flex">
+		// biome-ignore lint/a11y/useKeyWithClickEvents: picking a link (keyboard or mouse) closes the drawer
+		<nav
+			onClick={(e) => (e.target as HTMLElement).closest("a") && close()}
+			className={clsx(
+				"w-60 shrink-0 flex-col border-r border-line bg-sunken md:flex",
+				open ? "fixed inset-y-0 left-0 z-40 flex shadow-xl" : "hidden",
+			)}
+		>
 			<div className="flex items-center gap-2 px-5 pt-5 pb-4">
 				<div className="grid size-7 place-items-center rounded-lg bg-accent text-accent-ink">
 					<MessageCircleReply className="size-4" />
 				</div>
-				<div className="font-semibold tracking-tight">zapzero</div>
+				<div className="flex-1 font-semibold tracking-tight">zapzero</div>
+				{open && (
+					<button
+						type="button"
+						aria-label={t("Fechar")}
+						onClick={close}
+						className="rounded p-1 text-faint hover:text-ink md:hidden"
+					>
+						<X className="size-4" />
+					</button>
+				)}
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
 				<Search inbox={inbox} />
@@ -481,8 +525,10 @@ export function Category({
 		const l = inbox.data?.areas.find((a) => a.id === id)?.label;
 		return l && t(l);
 	};
+	const narrow = useNarrow();
 	const idx = Math.max(0, pk ? items.findIndex((i) => i.pk === pk) : 0);
-	const item = items[idx];
+	// narrow: no pk = the list; a pk = that chat's screen
+	const item = narrow && !pk ? undefined : items[idx];
 	const [toast, setToast] = useState<Toast>(null);
 	// copilot: the chat is read in WhatsApp Desktop, opened beside; here only the list and what to do
 	const [copilot, setCopilot] = useState(() => {
@@ -591,7 +637,8 @@ export function Category({
 					},
 			);
 			// archiving another row from the list keeps the current chat
-			if (b.pk === item?.pk) select(next?.pk);
+			// narrow: back to the list; wide: on to the next one
+			if (b.pk === item?.pk) select(narrow ? undefined : next?.pk);
 			// the name, read before the item leaves the list
 			return { name: items.find((i) => i.pk === b.pk)?.name ?? "" };
 		},
@@ -693,7 +740,13 @@ export function Category({
 			<section
 				className={clsx(
 					"shrink-0 flex-col border-r border-line bg-panel",
-					copilot ? "flex w-[280px]" : "hidden w-[360px] lg:flex",
+					narrow
+						? item
+							? "hidden"
+							: "flex w-full"
+						: copilot
+							? "flex w-[280px]"
+							: "hidden w-[360px] lg:flex",
 				)}
 			>
 				<header className="flex items-baseline justify-between px-5 pt-5 pb-3">
@@ -798,7 +851,9 @@ export function Category({
 					)}
 				</ul>
 			</section>
-			<section className="relative flex min-w-0 flex-1 flex-col">
+			<section
+				className={clsx("relative min-w-0 flex-1 flex-col", narrow && !item ? "hidden" : "flex")}
+			>
 				{item ? (
 					<Focus
 						// a new draft (R, or an agent writing one) resets the editor
@@ -810,6 +865,7 @@ export function Category({
 						handle={focusRef}
 						copilot={copilot}
 						toggleCopilot={toggleCopilot}
+						back={narrow ? () => select(undefined) : undefined}
 					/>
 				) : (
 					<Blank title={t("Nada aqui")}>{t("Escolha outra categoria.")}</Blank>
@@ -841,6 +897,7 @@ function Focus({
 	handle,
 	copilot,
 	toggleCopilot,
+	back,
 }: {
 	item: Item;
 	areaLabel?: string;
@@ -849,6 +906,8 @@ function Focus({
 	handle: RefObject<FocusHandle | null>;
 	copilot: boolean;
 	toggleCopilot: () => void;
+	/** narrow window: back to the list */
+	back?: () => void;
 }) {
 	const chat = useQuery({
 		queryKey: ["chat", item.pk, item.lastPk],
@@ -971,6 +1030,16 @@ function Focus({
 	return (
 		<>
 			<header className="flex items-center gap-3 border-b border-line px-6 py-4">
+				{back && (
+					<button
+						type="button"
+						aria-label={t("Voltar para a lista")}
+						onClick={back}
+						className="-ml-2 rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink"
+					>
+						<ArrowLeft className="size-4" />
+					</button>
+				)}
 				<div className="min-w-0 flex-1">
 					<div className="truncate text-[15px] font-semibold tracking-tight">{item.name}</div>
 					<div className="truncate text-xs text-muted">
@@ -981,12 +1050,14 @@ function Focus({
 					</div>
 				</div>
 				<Btn onClick={toggleCopilot} k="P">
-					<PanelRight className="size-4" /> {copilot ? t("Ver conversa aqui") : t("Copiloto")}
+					<PanelRight className="size-4" />{" "}
+					<span className="max-md:hidden">{copilot ? t("Ver conversa aqui") : t("Copiloto")}</span>
 				</Btn>
 				<Btn onClick={() => api.open(item.pk)} k="O">
-					<ExternalLink className="size-4" /> {t("Ir para conversa")}
+					<ExternalLink className="size-4" />{" "}
+					<span className="max-md:hidden">{t("Ir para conversa")}</span>
 				</Btn>
-				<span className="text-xs tabular-nums text-faint">{position}</span>
+				<span className="text-xs tabular-nums text-faint max-md:hidden">{position}</span>
 			</header>
 
 			{copilot && (
@@ -1291,7 +1362,7 @@ function Btn({
 			)}
 		>
 			{children}
-			<kbd className="ml-1">{k}</kbd>
+			<kbd className="ml-1 max-md:hidden">{k}</kbd>
 		</button>
 	);
 }
@@ -1323,7 +1394,7 @@ export function Done() {
 		},
 	});
 	return (
-		<section className="mx-auto w-full max-w-3xl overflow-y-auto px-6 py-6">
+		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-6">
 			<h1 className="mb-4 text-[15px] font-semibold tracking-tight">{t("Feitas")}</h1>
 			<ul className="divide-y divide-line rounded-xl border border-line bg-panel">
 				{list.data?.map((d) => (
@@ -1420,7 +1491,7 @@ export function VoiceScreen() {
 	const field =
 		"mt-1.5 w-full resize-y rounded-xl border border-line bg-panel px-4 py-2.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-accent";
 	return (
-		<section className="mx-auto w-full max-w-3xl overflow-y-auto px-6 py-8">
+		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<h1 className="text-[22px] font-semibold tracking-tight">{t("Seu jeito")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{v.state === "suggested"

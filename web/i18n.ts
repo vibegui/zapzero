@@ -210,6 +210,9 @@ const EN: Record<string, string> = {
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
+	Filtros: "Filters",
+	Fechar: "Close",
+	"Voltar para a lista": "Back to the list",
 	"Copia um pedido para o seu Claude. Cole no Claude Code.":
 		"Copies a request for your Claude. Paste it into Claude Code.",
 	"Copiado: cole no Claude Code": "Copied: paste it into Claude Code",

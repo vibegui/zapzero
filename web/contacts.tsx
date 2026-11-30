@@ -45,7 +45,7 @@ export function ContactsScreen() {
 	).length;
 
 	return (
-		<section className="mx-auto w-full max-w-3xl overflow-y-auto px-6 py-8">
+		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
 					<h1 className="text-[22px] font-semibold tracking-tight">{t("Contatos e e-mails")}</h1>

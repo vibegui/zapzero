@@ -63,7 +63,7 @@ function Body({ s }: { s: Stats }) {
 	const usageWeeks = weeks;
 	const series = SERIES.map((x) => ({ ...x, label: t(x.label) }));
 	return (
-		<section className="mx-auto w-full max-w-5xl overflow-y-auto px-6 py-6">
+		<section className="mx-auto w-full min-w-0 max-w-5xl overflow-y-auto px-6 py-6">
 			<h1 className="text-[22px] font-semibold tracking-tight">{t("Desempenho")}</h1>
 			<p className="mt-1 mb-5 text-sm text-muted">
 				{t(

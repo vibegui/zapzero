@@ -178,7 +178,8 @@ app.post("/api/copilot", async (c) => {
 	if (!p.success) return c.json({ error: "invalid" }, 400);
 	if (!wa.chats().some((x) => x.pk === p.data.pk)) return c.json({ error: "chat" }, 404);
 	goto = { pk: p.data.pk, at: Date.now() };
-	if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-a", "zapzero"]);
+	// -g: show it without taking the keyboard; keys typed for the agent must never hit the panel's shortcuts
+	if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-g", "-a", "zapzero"]);
 	return c.json({ ok: true, panel: Date.now() - polled < 10_000 });
 });
 
