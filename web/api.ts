@@ -86,6 +86,8 @@ export const api = {
 		text?: string;
 		event?: boolean;
 		invite?: string[];
+		/** reply: archive in WhatsApp once the message is sent */
+		archive?: boolean;
 	}) =>
 		call<{
 			ok: true;

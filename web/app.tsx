@@ -653,7 +653,9 @@ export function Category({
 			const text =
 				b.kind === "reply"
 					? r.via === "whatsapp"
-						? tf("Aberto no WhatsApp: aperte Enter lá para enviar a {name}", { name })
+						? tf("Aberto no WhatsApp: aperte Enter lá para enviar a {name}; depois eu arquivo", {
+								name,
+							})
 						: tf("Texto copiado: cole na conversa com {name}", { name })
 					: b.kind === "archive"
 						? r.archived === "ARCHIVED" || r.archived === null
@@ -685,7 +687,9 @@ export function Category({
 
 	const act = (kind: DecisionKind, text?: string, event?: boolean, invite?: string[]) => {
 		if (!item?.lastPk) return;
-		decide.mutate({ pk: item.pk, lastPk: item.lastPk, kind, text, event, invite });
+		// reply = reply + archive: the server archives once the owner's Enter shows up in WhatsApp
+		const archive = kind === "reply" && !item.group;
+		decide.mutate({ pk: item.pk, lastPk: item.lastPk, kind, text, event, invite, archive });
 	};
 
 	useEffect(() => {

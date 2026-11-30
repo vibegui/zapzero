@@ -118,8 +118,8 @@ const EN: Record<string, string> = {
 	Não: "No",
 	"Nenhuma agora. ✨ para pedir.": "None right now. ✨ to ask.",
 	// app.tsx: category + focus
-	"Aberto no WhatsApp: aperte Enter lá para enviar a {name}":
-		"Opened in WhatsApp: press Enter there to send to {name}",
+	"Aberto no WhatsApp: aperte Enter lá para enviar a {name}; depois eu arquivo":
+		"Opened in WhatsApp: press Enter there to send to {name}; then I archive it",
 	"Texto copiado: cole na conversa com {name}": "Text copied: paste it in the chat with {name}",
 	"{name}: arquivada no WhatsApp": "{name}: archived in WhatsApp",
 	"{name}: saiu daqui, mas não arquivei no WhatsApp ({why})":

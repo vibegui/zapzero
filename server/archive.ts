@@ -2,7 +2,9 @@
 // The lock: never a keystroke and never typed text. The chat opens through its whatsapp:// link, the header
 // must show that chat, and only then the menu item Chat > Archive is clicked through Accessibility.
 // Anything unexpected is a SKIP and nothing is archived. One chat at a time.
+
 import type { Chat } from "./wa.ts";
+import * as wa from "./wa.ts";
 
 // JXA, run by osascript with the expected name and phone as argv. Read-only until the menu click.
 const JXA = `
@@ -35,6 +37,33 @@ function run(argv) {
 }`;
 
 let queue: Promise<unknown> = Promise.resolve();
+
+// Reply + archive: archiving at once would reopen the chat over the typed, unsent reply. So wait until the
+// owner's message is in WhatsApp (snapshot ~1 s, every 15 s, at most 10 min), then archive.
+const sending = new Set<number>();
+export function archiveWhenSent(pk: number, lastPk: number) {
+	if (sending.has(pk)) return;
+	sending.add(pk);
+	void (async () => {
+		try {
+			for (let i = 0; i < 40; i++) {
+				await Bun.sleep(15_000);
+				await wa.snapshot();
+				const c = wa.chats().find((x) => x.pk === pk);
+				if (!c || c.archived) return;
+				if (c.lastMine && c.lastPk !== lastPk) {
+					console.log(`archive after reply pk ${pk}: ${await archiveInWhatsApp(c)}`);
+					return;
+				}
+			}
+			console.log(`archive after reply pk ${pk}: not sent in 10 min, left as is`);
+		} catch (e) {
+			console.log(`archive after reply pk ${pk}: ${(e as Error).message}`);
+		} finally {
+			sending.delete(pk);
+		}
+	})();
+}
 
 /** "ARCHIVED", "SKIP <why>" or "ERR <why>". Serialized: one chat in WhatsApp at a time. */
 export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<string> {

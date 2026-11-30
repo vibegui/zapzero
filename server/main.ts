@@ -6,7 +6,7 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
-import { archiveInWhatsApp } from "./archive.ts";
+import { archiveInWhatsApp, archiveWhenSent } from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -237,6 +237,8 @@ const Decide = z.object({
 	text: z.string().max(4000).optional(),
 	/** reply only: also put the time this reply agrees to in the owner's calendar */
 	event: z.boolean().optional(),
+	/** reply only: archive the chat once the owner's message shows up as sent (panel: reply = reply + archive) */
+	archive: z.boolean().optional(),
 	/** guests for that event: only addresses we know for this person are kept (knownEmails) */
 	invite: z.array(z.string().email().max(200)).max(5).optional(),
 });
@@ -269,6 +271,7 @@ app.post("/api/decide", async (c) => {
 	store.decide(pk, lastPk, kind, text ?? null, draft);
 	// the owner's click is the approval; archive.ts holds the lock (no keystrokes, header must match)
 	const archived = kind === "archive" && !chat.archived ? await archiveInWhatsApp(chat) : null;
+	if (kind === "reply" && p.data.archive && !chat.archived) archiveWhenSent(pk, lastPk);
 	if (archived && archived !== "ARCHIVED") console.log(`archive pk ${pk}: ${archived}`);
 	let event = false;
 	// a call agreed earlier in the chat, waiting on the invite: independent of what this reply says
