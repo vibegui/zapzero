@@ -166,7 +166,9 @@ if (!process.argv.includes("--no-launchd")) {
 	console.log(`  macOS asks before the server reads WhatsApp's folder. So it stops asking, give Full Disk Access
   to the server binary only (not bun): System Settings → Privacy & Security → Full Disk Access → +
   → ${SERVER}
-  Done once: updates don't touch that file, so the permission stays.`);
+  Done once: updates don't touch that file, so the permission stays.
+  For Archive to archive in WhatsApp too, add the same binary in Privacy & Security → Accessibility.
+  zapzero then only clicks WhatsApp's Chat > Archive after checking the chat's header; it never types.`);
 } else {
 	console.log("  – skipped launchd: start it with `bun run start`");
 }

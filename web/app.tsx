@@ -239,15 +239,16 @@ function Sidebar({ inbox }: { inbox?: Inbox }) {
 	);
 }
 
-/** Copies the command that adds zapzero's local MCP to Claude Code (token included: it stays on this Mac). */
+/** Copies a prompt for the owner's Claude: read llms.txt and install the skill. No token, nothing to run. */
 function ConnectClaude() {
 	const [done, setDone] = useState(false);
-	const port = location.hostname === "127.0.0.1" ? location.port : "8810";
-	const cmd = `claude mcp add --scope user --transport http zapzero http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${TOKEN}"`;
+	const cmd = t(
+		'Conecte o zapzero ao meu Claude Code: leia https://zapzero.dev/llms.txt e siga a seção "Connect your Claude". Sem internet, o mesmo arquivo está em http://127.0.0.1:8810/llms.txt.',
+	);
 	return (
 		<button
 			type="button"
-			title={t("Copia o comando que adiciona o zapzero ao Claude Code. Cole no terminal.")}
+			title={t("Copia um pedido para o seu Claude. Cole no Claude Code.")}
 			onClick={() =>
 				navigator.clipboard.writeText(cmd).then(() => {
 					setDone(true);
@@ -257,7 +258,7 @@ function ConnectClaude() {
 			className="-mx-2 flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left hover:bg-panel hover:text-ink"
 		>
 			<Plug className="size-3.5" />
-			{done ? t("Comando copiado: cole no terminal") : t("Conectar ao Claude")}
+			{done ? t("Copiado: cole no Claude Code") : t("Conectar ao Claude")}
 		</button>
 	);
 }
@@ -446,7 +447,15 @@ function viewItems(inbox: Inbox | undefined, view: View): { label: string; items
 	return { label: inbox.areas.find((a) => a.id === view.id)?.label ?? view.id, items };
 }
 
-export function Category({ view, pk }: { view: View; pk?: number }) {
+export function Category({
+	view,
+	pk,
+	copilot: asked,
+}: {
+	view: View;
+	pk?: number;
+	copilot?: true;
+}) {
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const inbox = useInbox();
@@ -461,9 +470,10 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	// copilot: the chat is read in WhatsApp Desktop, opened beside; here only the list and what to do
 	const [copilot, setCopilot] = useState(() => {
 		try {
-			return localStorage.getItem("zap.copilot") === "1";
+			if (asked) localStorage.setItem("zap.copilot", "1");
+			return asked || localStorage.getItem("zap.copilot") === "1";
 		} catch {
-			return false;
+			return !!asked;
 		}
 	});
 	const toggleCopilot = () =>
@@ -473,6 +483,10 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 			} catch {}
 			return !v;
 		});
+	// the menu bar can turn it on while the window is already open
+	useEffect(() => {
+		if (asked) setCopilot(true);
+	}, [asked]);
 	const openPk = copilot ? item?.pk : undefined;
 	useEffect(() => {
 		if (openPk) api.open(openPk, true).catch(() => {});

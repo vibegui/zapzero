@@ -164,9 +164,6 @@ const EN: Record<string, string> = {
 	"não achei no calendário": "not found in the calendar",
 	"sem e-mail": "no e-mail",
 	"e-mail": "e-mail",
-	"Comando copiado: cole no terminal": "Command copied: paste it in the terminal",
-	"Copia o comando que adiciona o zapzero ao Claude Code. Cole no terminal.":
-		"Copies the command that adds zapzero to Claude Code. Paste it in the terminal.",
 	"Desmarcar todas": "Select none",
 	marca: "selects",
 	"Arquivar {n}": "Archive {n}",
@@ -212,6 +209,11 @@ const EN: Record<string, string> = {
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
+	"Copia um pedido para o seu Claude. Cole no Claude Code.":
+		"Copies a request for your Claude. Paste it into Claude Code.",
+	"Copiado: cole no Claude Code": "Copied: paste it into Claude Code",
+	'Conecte o zapzero ao meu Claude Code: leia https://zapzero.dev/llms.txt e siga a seção "Connect your Claude". Sem internet, o mesmo arquivo está em http://127.0.0.1:8810/llms.txt.':
+		'Connect zapzero to my Claude Code: read https://zapzero.dev/llms.txt and follow "Connect your Claude". Offline, the same file is at http://127.0.0.1:8810/llms.txt.',
 	Copiloto: "Copilot",
 	"Ver conversa aqui": "Show chat here",
 	"A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.":

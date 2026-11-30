@@ -1,6 +1,7 @@
 // zapzero desktop: starts the local server (a sidecar), shows the panel in a window, and keeps an icon in
 // the menu bar with the number of urgent chats. The server reads WhatsApp's database read-only; give Full
-// Disk Access to zapzero.app once and the sidecar inherits it. Nothing here clicks or types in WhatsApp.
+// Disk Access to zapzero.app once and the sidecar inherits it. Nothing here clicks or types in WhatsApp; a chat
+// picked in the menu opens in copilot (the panel asks WhatsApp to show that chat).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{Read, Write};
@@ -260,7 +261,8 @@ fn main() {
                     }
                     id => {
                         if let Some(pk) = id.strip_prefix("chat:") {
-                            show(app, Some(&format!("/c/urgente?pk={pk}")));
+                            // copilot: the chat opens in WhatsApp, the panel shows only what to do
+                            show(app, Some(&format!("/c/urgente?pk={pk}&copilot=1")));
                         }
                     }
                 })

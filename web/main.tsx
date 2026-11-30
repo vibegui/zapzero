@@ -18,9 +18,13 @@ import { StatsScreen } from "./stats.tsx";
 import "./styles.css";
 
 // On first load the hash history appends the page's own query (?t=…) to the hash's: "535?t=…". Read the number.
-const pkSearch = (s: Record<string, unknown>): { pk?: number } => {
+const pkSearch = (s: Record<string, unknown>): { pk?: number; copilot?: true } => {
 	const pk = Number.parseInt(String(s.pk ?? ""), 10);
-	return pk > 0 ? { pk } : {};
+	// copilot=1: the menu bar opened this chat, show it in WhatsApp with only the options here
+	return {
+		...(pk > 0 ? { pk } : {}),
+		...(String(s.copilot ?? "").startsWith("1") ? { copilot: true } : {}),
+	};
 };
 
 const root = createRootRoute({ component: Shell });
@@ -35,8 +39,8 @@ const category = createRoute({
 	validateSearch: pkSearch,
 	component: function CategoryRoute() {
 		const { cat } = category.useParams();
-		const { pk } = category.useSearch();
-		return <Category view={{ kind: "cat", id: cat as CategoryId }} pk={pk} />;
+		const { pk, copilot } = category.useSearch();
+		return <Category view={{ kind: "cat", id: cat as CategoryId }} pk={pk} copilot={copilot} />;
 	},
 });
 const area = createRoute({
