@@ -152,16 +152,33 @@ app.get("/api/inbox", (c) => {
 
 app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30)));
 // opens the chat in WhatsApp Desktop, nothing typed: the owner looks before deciding.
-// ?bg=1 (copilot): WhatsApp shows it behind, the panel keeps the keyboard so J/K never type in WhatsApp
+// A link opened in the background (open -g) often doesn't switch WhatsApp's chat (a menu bar pick landed on
+// the old chat until opened twice), so it always opens in front. ?bg=1 (copilot): then the app that was in
+// front (the panel) gets it back, so J/K never type in WhatsApp. One at a time, so J J J can't interleave.
+// ponytail: fixed wait for WhatsApp to switch; raise BACK_MS if the chat still lags behind.
+const BACK_MS = 1000;
+let opening: Promise<unknown> = Promise.resolve();
+const frontApp = async () => {
+	const p = Bun.spawn(["sh", "-c", 'lsappinfo info -only bundleid "$(lsappinfo front)"'], {
+		stdout: "pipe",
+	});
+	return (await new Response(p.stdout).text()).match(/="([^"]+)"/)?.[1] ?? null;
+};
 app.post("/api/open/:pk", (c) => {
 	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
 	if (!chat) return c.json({ error: "chat" }, 404);
-	const g = c.req.query("bg") ? ["-g"] : [];
-	Bun.spawnSync(
-		chat.phone
-			? ["open", ...g, `whatsapp://send?phone=${chat.phone}`]
-			: ["open", ...g, "-a", "WhatsApp"],
-	);
+	const bg = !!c.req.query("bg");
+	opening = opening
+		.then(async () => {
+			const front = bg ? await frontApp() : null;
+			await Bun.spawn(
+				chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
+			).exited;
+			if (!front || front === "net.whatsapp.WhatsApp") return;
+			await Bun.sleep(BACK_MS);
+			await Bun.spawn(["open", "-b", front]).exited;
+		})
+		.catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
 

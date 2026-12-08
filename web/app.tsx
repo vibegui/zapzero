@@ -548,8 +548,11 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	const [toast, setToast] = useState<Toast>(null);
 	// the chat is read in WhatsApp Desktop, opened beside; the panel shows only the list and what to do
 	const openPk = item?.pk;
+	// after a reply WhatsApp holds the typed text: opening the next chat there would replace it before Enter
+	const keepWhatsApp = useRef(false);
 	useEffect(() => {
-		if (openPk) api.open(openPk, true).catch(() => {});
+		if (openPk && !keepWhatsApp.current) api.open(openPk, true).catch(() => {});
+		keepWhatsApp.current = false;
 	}, [openPk]);
 	// Limpeza: tick several, A clears them all (only zapzero's list; lastPk 0 = a chat with no synced message)
 	const bulk = view.kind === "cat" && view.id === "limpeza";
@@ -621,6 +624,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		onMutate: (b) => {
 			// optimistic: drop it from the list and move to the next one
 			const next = items[idx + 1] ?? items[idx - 1];
+			if (b.kind === "reply") keepWhatsApp.current = true;
 			qc.setQueryData<Inbox>(
 				["inbox"],
 				(old) =>
