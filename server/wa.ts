@@ -21,7 +21,16 @@ const KINDS: Record<number, string> = {
  * whole database in one read transaction: `.backup` restarts every time WhatsApp writes, and on a busy
  * database it never finished (it held the server for 20+ min). Async with a time limit, so it can't block.
  */
-export async function snapshot(limitMs = 120_000) {
+let copying: Promise<void> | null = null;
+/** One copy at a time (they share the .tmp files): a call while one runs gets that one. */
+export function snapshot(limitMs = 120_000) {
+	copying ??= copy(limitMs).finally(() => {
+		copying = null;
+	});
+	return copying;
+}
+
+async function copy(limitMs: number) {
 	for (const [src, dest] of [
 		["ChatStorage.sqlite", "chat.sqlite"],
 		["ContactsV2.sqlite", "contacts.sqlite"],

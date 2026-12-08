@@ -3,6 +3,8 @@
 // must show that chat, and only then the menu item Chat > Archive is clicked through Accessibility.
 // Anything unexpected is a SKIP and nothing is archived. One chat at a time.
 
+import { statSync } from "node:fs";
+import { WA_DIR } from "./env.ts";
 import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
 
@@ -40,15 +42,25 @@ function run(argv) {
 let queue: Promise<unknown> = Promise.resolve();
 
 // Reply + archive: archiving at once would reopen the chat over the typed, unsent reply. So wait until the
-// owner's message is in WhatsApp (snapshot ~1 s, every 15 s, at most 10 min), then archive.
+// owner's message is in WhatsApp, then archive. A snapshot (~1 s) only when WhatsApp's log file changed,
+// checked every 2 s in the first minute (so it goes right after Enter), every 15 s after; at most 10 min.
 const sending = new Set<number>();
+const walAt = () =>
+	statSync(`${WA_DIR}/ChatStorage.sqlite-wal`, { throwIfNoEntry: false })?.mtimeMs;
 export function archiveWhenSent(pk: number, lastPk: number) {
 	if (sending.has(pk)) return;
 	sending.add(pk);
 	void (async () => {
 		try {
-			for (let i = 0; i < 40; i++) {
-				await Bun.sleep(15_000);
+			let seen = walAt();
+			const start = Date.now();
+			// ≤ 30 snapshots in the first minute + ≤ 36 after it
+			for (let i = 0; i < 70 && Date.now() - start < 600_000; ) {
+				await Bun.sleep(Date.now() - start < 60_000 ? 2_000 : 15_000);
+				const at = walAt();
+				if (at === seen) continue;
+				seen = at;
+				i++;
 				await wa.snapshot();
 				const c = wa.chats().find((x) => x.pk === pk);
 				if (!c || c.archived) return;
@@ -57,7 +69,7 @@ export function archiveWhenSent(pk: number, lastPk: number) {
 					return;
 				}
 			}
-			console.log(`archive after reply pk ${pk}: not sent in 10 min, left as is`);
+			console.log(`archive after reply pk ${pk}: not sent in time, left as is`);
 		} catch (e) {
 			console.log(`archive after reply pk ${pk}: ${(e as Error).message}`);
 		} finally {

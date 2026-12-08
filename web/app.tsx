@@ -624,6 +624,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		onMutate: (b) => {
 			// optimistic: drop it from the list and move to the next one
 			const next = items[idx + 1] ?? items[idx - 1];
+			// a 30 s poll already in flight would land after this and put the chat back
+			void qc.cancelQueries({ queryKey: ["inbox"] });
 			if (b.kind === "reply") keepWhatsApp.current = true;
 			qc.setQueryData<Inbox>(
 				["inbox"],
