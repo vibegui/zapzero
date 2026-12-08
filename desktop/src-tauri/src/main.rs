@@ -201,8 +201,13 @@ fn main() {
         .setup(|app| {
             let port = port();
             let mut child = None;
-            // the launchd agent from `bun run setup` may already serve it: use that one
-            if !up(port) {
+            // the launchd agent from `bun run setup` serves it: use that one, even when it isn't up yet (at login
+            // a sidecar started first kept the port, and launchd's server, with newer code, failed for days)
+            let agent = format!(
+                "{}/Library/LaunchAgents/dev.zapzero.server.plist",
+                std::env::var("HOME").unwrap_or_default()
+            );
+            if !up(port) && !std::path::Path::new(&agent).exists() {
                 let dir = app.path().resource_dir()?;
                 let (_rx, c) = app
                     .shell()
@@ -237,11 +242,18 @@ fn main() {
             let window = builder.build()?;
             // closing the window hides it: the menu bar icon keeps counting
             let w = window.clone();
-            window.on_window_event(move |e| {
-                if let WindowEvent::CloseRequested { api, .. } = e {
+            let h = app.handle().clone();
+            window.on_window_event(move |e| match e {
+                WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     let _ = w.hide();
                 }
+                // the owner acted in the panel and went to WhatsApp: the menu drops it now, not in 30 s
+                WindowEvent::Focused(false) => {
+                    let h = h.clone();
+                    std::thread::spawn(move || redraw(&h));
+                }
+                _ => {}
             });
 
             let handle = app.handle().clone();
