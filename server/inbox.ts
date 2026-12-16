@@ -293,10 +293,88 @@ export function liveProposals(list: Proposal[], now: number): Proposal[] {
 			if (seen.has(p.pk)) return false;
 			seen.add(p.pk);
 			if (!p.start || p.status === "dismissed") return false;
-			if (p.status === "pending" && p.mine) return false; // the owner proposed: waiting on them, not on the owner
+			// the owner proposed and nobody accepted yet: waiting on them. Confirmed ones always show
+			if (p.status === "pending" && p.mine && !p.confirmed) return false;
 			return p.status !== "pending" || new Date(p.start).getTime() > now - 3_600_000;
 		})
 		.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
+}
+
+// ---- finding meetings in messages ------------------------------------------------------------
+
+/** A day or a time in the text: worth asking whether it proposes a meeting. */
+export const MAYBE_WHEN =
+	/\b([01]?\d|2[0-3])(?:h(?:[0-5]\d)?|:[0-5]\d)(?!\d)|\b(amanh[ãa]|hoje|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo|semana que vem|dia \d{1,2}|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+
+/** A short yes: how a time proposed in the chat gets confirmed without repeating it ("fechado", "pode ser", 👍). */
+export const CONFIRM =
+	/(^|[^\p{L}])(fechad[oa]|fechou|combinad[oa]|confirmad[oa]|confirmo|pode ser|perfeito|beleza|blz|bora|vamos|ok|okay|t[áa] (bom|[óo]timo|certo|combinado)|[óo]timo|show|top|claro|certo|marcad[oa]|marcamos|feito|sim|estarei|te vejo|nos vemos|at[ée] l[áa]|deal|sure|sounds good|works for me|see you)($|[^\p{L}])|👍|🤝|✅|👌/iu;
+
+export type Text = {
+	msg: number;
+	pk: number;
+	mine: boolean;
+	group: boolean;
+	at: number;
+	text: string;
+};
+
+/** How far back a "fechado" looks for the time it confirms. */
+const CONTEXT_MS = 2 * 86_400_000;
+
+/**
+ * Messages worth asking the model about, each with the chat lines before it (oldest first, within 2 days):
+ * a message with a day or time, or a short yes after one. In groups only the owner's own messages count:
+ * a group meeting matters when the owner said they'd be there. Unseen only, newest `cap`.
+ */
+export function meetingCandidates(
+	msgs: Text[],
+	seen: Set<number>,
+	cap: number,
+): { m: Text; context: Text[] }[] {
+	const byChat = new Map<number, Text[]>();
+	const out: { m: Text; context: Text[] }[] = [];
+	for (const m of msgs) {
+		const before = byChat.get(m.pk) ?? [];
+		byChat.set(m.pk, [...before.slice(-5), m]);
+		if (seen.has(m.msg) || (m.group && !m.mine)) continue;
+		const context = before.filter((x) => m.at - x.at < CONTEXT_MS).slice(-4);
+		const when = MAYBE_WHEN.test(m.text);
+		const yes =
+			!when &&
+			m.text.length <= 120 &&
+			CONFIRM.test(m.text) &&
+			context.some((x) => MAYBE_WHEN.test(x.text));
+		if (when || yes) out.push({ m, context });
+	}
+	return out.slice(-cap);
+}
+
+/** Statuses that still lack a calendar event: undecided, being booked, or booking failed. */
+const NO_EVENT = new Set(["pending", "booking", "error"]);
+
+/**
+ * "Confirmados sem evento na agenda": meetings the owner committed to that are not in the calendar yet,
+ * soonest first. One per chat and day: a later confirmation or decision about that day (a new time, a
+ * dismissal, a booking) replaces the earlier one. They leave only when an event is found or made, or the owner dismisses them.
+ */
+export function missedEvents(list: Proposal[], now: number): Proposal[] {
+	const seen = new Set<string>();
+	return (
+		[...list]
+			// an open proposal (nobody committed, nothing decided) neither shows nor hides a confirmed one
+			.filter((p) => p.event && p.start && (p.confirmed || p.status !== "pending"))
+			.sort((a, b) => b.at - a.at)
+			.filter((p) => {
+				const k = `${p.pk}:${p.start!.slice(0, 10)}`;
+				if (seen.has(k)) return false;
+				seen.add(k);
+				return (
+					!!p.confirmed && NO_EVENT.has(p.status) && new Date(p.start!).getTime() > now - 3_600_000
+				);
+			})
+			.sort((a, b) => a.start!.localeCompare(b.start!))
+	);
 }
 
 // ---- the other sources (deco.chat, Gmail) ---------------------------------------------------

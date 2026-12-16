@@ -314,21 +314,32 @@ export function activeChats(
 	return rows;
 }
 
-/** Text messages in DMs from the last `days`, both directions, for finding proposed meetings. */
+/** Text messages in DMs and groups from the last `days`, both directions, for finding meetings. */
 export function recentTexts(days: number) {
 	if (snapshotAt() == null) return [];
 	const db = open();
 	const since = Date.now() / 1000 - COCOA - days * 86400;
 	const rows = db
-		.query<{ msg: number; pk: number; mine: number; at: number; text: string }, [number]>(
-			`select m.Z_PK msg, m.ZCHATSESSION pk, m.ZISFROMME mine, m.ZMESSAGEDATE + ${COCOA} at, m.ZTEXT text
+		.query<
+			{ msg: number; pk: number; mine: number; at: number; text: string; grp: number },
+			[number]
+		>(
+			// DMs and groups, short ones too: "fechado" or "👍" is how a meeting gets confirmed
+			`select m.Z_PK msg, m.ZCHATSESSION pk, m.ZISFROMME mine, m.ZMESSAGEDATE + ${COCOA} at, m.ZTEXT text,
+			s.ZSESSIONTYPE = 1 grp
 			from ZWAMESSAGE m join ZWACHATSESSION s on s.Z_PK = m.ZCHATSESSION
-			where m.ZMESSAGEDATE > ? and m.ZMESSAGETYPE = 0 and s.ZSESSIONTYPE = 0 and length(m.ZTEXT) between 6 and 600
+			where m.ZMESSAGEDATE > ? and m.ZMESSAGETYPE = 0 and s.ZSESSIONTYPE in (0, 1)
+			and length(m.ZTEXT) between 1 and 600
 			order by m.ZMESSAGEDATE`,
 		)
 		.all(since);
 	db.close();
-	return rows.map((r) => ({ ...r, mine: r.mine === 1, at: r.at * 1000 }));
+	return rows.map(({ grp, ...r }) => ({
+		...r,
+		mine: r.mine === 1,
+		group: grp === 1,
+		at: r.at * 1000,
+	}));
 }
 
 /** Every content message of the last `days` in DMs and groups, oldest first: the raw input for stats. */

@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 import { hasTime } from "../web/slots.ts";
-import { buildInbox, findPendingInvite, liveProposals, rankItems } from "./inbox.ts";
+import {
+	buildInbox,
+	findPendingInvite,
+	liveProposals,
+	meetingCandidates,
+	missedEvents,
+	rankItems,
+	type Text,
+} from "./inbox.ts";
 import type { Decision, Proposal, Triage } from "./store.ts";
 import type { Chat } from "./wa.ts";
 
@@ -117,6 +125,7 @@ test("liveProposals: latest per chat wins, a dismissed or own latest hides older
 			mine,
 			text: "",
 			event: 1,
+			confirmed: 0,
 			title: "x",
 			start,
 			minutes: 60,
@@ -135,8 +144,89 @@ test("liveProposals: latest per chat wins, a dismissed or own latest hides older
 		p(6, 40, 1, "2026-11-05T08:00"),
 		p(7, 50, 2, "2026-11-08T10:00", "pending", 1), // the owner proposed: waiting on them
 		p(8, 50, 1, "2026-11-07T10:00"),
+		{ ...p(9, 60, 1, "2026-11-09T10:00", "pending", 1), confirmed: 1 }, // the owner confirmed: shows
 	];
-	expect(liveProposals(list, now).map((x) => x.msg)).toEqual([4, 5]);
+	expect(liveProposals(list, now).map((x) => x.msg)).toEqual([4, 5, 9]);
+});
+
+const prop = (o: Partial<Proposal> & { msg: number }): Proposal => ({
+	pk: 1,
+	at: 1,
+	mine: 1,
+	text: "fechado",
+	event: 1,
+	confirmed: 1,
+	title: "Call",
+	start: "2026-11-05T15:00",
+	minutes: 30,
+	status: "pending",
+	result: null,
+	event_id: null,
+	guests: null,
+	...o,
+});
+
+test("missedEvents: confirmed meetings with no calendar event, until found or dismissed", () => {
+	const now = new Date("2026-11-04T12:00").getTime();
+	const list = [
+		prop({ msg: 1, pk: 1 }), // confirmed by the owner, not in the calendar: shows
+		prop({ msg: 2, pk: 2, mine: 0 }), // they proposed, the owner's yes made it confirmed: shows
+		prop({ msg: 3, pk: 3, status: "booked" }), // found in the calendar: gone
+		prop({ msg: 4, pk: 4, status: "dismissed" }), // "Não é compromisso": gone
+		prop({ msg: 5, pk: 5, status: "known" }), // "Já está na agenda": gone
+		prop({ msg: 6, pk: 6, confirmed: 0 }), // an open proposal: not here
+		prop({ msg: 7, pk: 7, start: "2026-11-04T09:00" }), // already past: gone
+		prop({ msg: 8, pk: 8, status: "error" }), // booking failed: still missing, stays
+		prop({ msg: 9, pk: 9, status: "booking", start: "2026-11-06T10:00" }), // being booked: stays
+		// same chat and day: the later confirmation (new time) replaces the earlier one
+		prop({ msg: 10, pk: 10, at: 1, start: "2026-11-07T10:00" }),
+		prop({ msg: 11, pk: 10, at: 2, start: "2026-11-07T11:00" }),
+		// same chat, another day: both
+		prop({ msg: 12, pk: 10, at: 1, start: "2026-11-08T10:00" }),
+		// a later open proposal that day doesn't hide the confirmed one; a later dismissal does
+		prop({ msg: 13, pk: 13, at: 1 }),
+		prop({ msg: 14, pk: 13, at: 2, confirmed: 0 }),
+		prop({ msg: 15, pk: 15, at: 1 }),
+		prop({ msg: 16, pk: 15, at: 2, status: "dismissed" }),
+		prop({ msg: 17, pk: 17, confirmed: null }), // judged before confirmations existed: not here
+	];
+	expect(
+		missedEvents(list, now)
+			.map((x) => x.msg)
+			.sort((a, b) => a - b),
+	).toEqual([1, 2, 8, 9, 11, 12, 13]);
+	expect(missedEvents(list, now)[0]!.start).toBe("2026-11-05T15:00"); // soonest first
+});
+
+test("meetingCandidates: a time, or a short yes after one; groups only the owner's; unseen; capped", () => {
+	const h = 3_600_000;
+	let id = 0;
+	const m = (pk: number, mine: boolean, at: number, text: string, group = false): Text => ({
+		msg: ++id,
+		pk,
+		mine,
+		group,
+		at: at * h,
+		text,
+	});
+	const msgs = [
+		m(1, false, 1, "bora almoçar amanhã 13h?"), // 1: a time, theirs
+		m(1, true, 2, "fechado"), // 2: a yes after a time
+		m(2, true, 3, "ok"), // 3: a yes with no time before it: no
+		m(3, false, 4, "Reunião sexta 10h com o time", true), // 4: group, theirs: no
+		m(3, true, 5, "pode ser, estarei lá 👍", true), // 5: group, the owner's yes after a time
+		m(4, false, 10, "quinta às 9h?"), // 6
+		m(4, true, 10 + 72, "beleza"), // 7: 3 days later: too far from the time
+		m(5, true, 11, "perfeito, amanhã 18h então"), // 8: has its own time
+		m(6, false, 12, "segunda 9h"), // 9
+		m(6, false, 12.1, "okidoki"), // 10: not a yes word
+	];
+	const c = meetingCandidates(msgs, new Set(), 100);
+	expect(c.map((x) => x.m.msg)).toEqual([1, 2, 5, 6, 8, 9]);
+	expect(c.find((x) => x.m.msg === 2)!.context.map((x) => x.msg)).toEqual([1]);
+	expect(c.find((x) => x.m.msg === 5)!.context.map((x) => x.msg)).toEqual([4]);
+	// each message is looked at once, newest first under the cap
+	expect(meetingCandidates(msgs, new Set([1, 2]), 2).map((x) => x.m.msg)).toEqual([8, 9]);
 });
 
 test("someone who asked again, or a direct question, is important or urgent", () => {

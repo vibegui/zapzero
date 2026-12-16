@@ -23,6 +23,7 @@ import {
 	CATEGORIES,
 	findPendingInvite,
 	liveProposals,
+	missedEvents,
 	type PendingInvite,
 	rankItems,
 } from "./inbox.ts";
@@ -158,6 +159,8 @@ app.get("/api/inbox", (c) => {
 		calendar: CLAUDE != null,
 		lang: store.kvGet("lang") === "en" ? "en" : "pt",
 		proposals: proposalList(),
+		semEvento: missedList(),
+		semEventoHealth: ai.proposalHealth(),
 	});
 });
 
@@ -246,6 +249,22 @@ function proposalList() {
 		return {
 			...p,
 			name: c?.name ?? String(p.pk),
+			phone: c?.phone ?? null,
+			emails: proposalEmails(p, c?.phone ?? null),
+			primary: store.primaryEmail(c?.phone ?? null),
+		};
+	});
+}
+
+/** "Confirmados sem evento na agenda": see missedEvents. What the panel's top block, the menu bar and the MCP show first. */
+function missedList() {
+	const byPk = new Map(wa.chats().map((c) => [c.pk, c]));
+	return missedEvents(store.proposals(), Date.now()).map((p) => {
+		const c = byPk.get(p.pk);
+		return {
+			...p,
+			name: c?.name ?? String(p.pk),
+			group: c?.group ?? false,
 			phone: c?.phone ?? null,
 			emails: proposalEmails(p, c?.phone ?? null),
 			primary: store.primaryEmail(c?.phone ?? null),
@@ -486,13 +505,18 @@ app.post("/api/proposal/:msg", async (c) => {
 	if (!p?.start || !p.event) return c.json({ error: "proposal" }, 404);
 	const b = z
 		.object({
-			action: z.enum(["accept", "dismiss"]),
+			action: z.enum(["accept", "dismiss", "known"]),
 			emails: z.array(z.string()).max(10).default([]),
 		})
 		.safeParse(await c.req.json().catch(() => null));
 	if (!b.success) return c.json({ error: "invalid" }, 400);
 	if (b.data.action === "dismiss") {
 		store.setProposal(p.msg, "dismissed");
+		return c.json({ ok: true });
+	}
+	// the owner says it is in the calendar already: not looked up again, not offered again
+	if (b.data.action === "known") {
+		store.setProposal(p.msg, "known", "você disse que já está na agenda");
 		return c.json({ ok: true });
 	}
 	if (p.status === "booking" || p.status === "booked") return c.json({ ok: true });
@@ -761,7 +785,7 @@ const cachedStats = () => {
 app.get("/api/stats", (c) => c.json(cachedStats()));
 
 // Parachute: Skydive in use, session time, the week's quota. Read-only, no AI (skydive.ts)
-app.get("/api/parachute", (c) => c.json(skydive.status()));
+app.get("/api/parachute", (c) => c.json({ ...skydive.status(), semEvento: missedList().length }));
 app.post("/api/focus", async (c) => {
 	const p = z
 		.object({ mode: z.string().max(20).nullable() })
@@ -771,7 +795,7 @@ app.post("/api/focus", async (c) => {
 	// inbox zero, on the owner's click: the panel goes to the first chat of the queue (as `show` does)
 	if (p.data.mode === "inbox_zero") {
 		const first = queue(1)[0];
-		if (first?.src === "wa" && first.pk) {
+		if (first?.pk) {
 			goto = { pk: first.pk, at: Date.now() };
 			if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-g", "-a", "zapzero"]);
 		}
@@ -788,11 +812,13 @@ app.post("/api/parachute/goal", async (c) => {
 });
 
 /**
- * One queue for a session with Skydive, every source: WhatsApp's urgent chats, then what's urgent elsewhere
+ * One queue for a session with Skydive, every source: confirmed meetings missing from the calendar, then WhatsApp's urgent chats, then what's urgent elsewhere
  * (urgency ≥ 2), then this week's chats, then the rest of the other sources, then older chats.
  */
 type QueueItem = {
+	/** wa, deco, gmail, or semEvento: a confirmed meeting with no calendar event (pk = its chat, msg = the message) */
 	src: string;
+	msg?: number;
 	/** WhatsApp: pk and lastPk (decide/show); other sources: key and rev (items/decide) */
 	pk?: number;
 	lastPk?: number | null;
@@ -838,7 +864,17 @@ function queue(limit = 20): QueueItem[] {
 	}));
 	const hot = others.filter((i) => (i.urgencia ?? 0) >= 2);
 	const rest = others.filter((i) => (i.urgencia ?? 0) < 2);
-	return [...w("urgente"), ...hot, ...w("semana"), ...rest, ...w("antigas")]
+	// before anything else: a meeting the owner confirmed that has no calendar event yet
+	const missed = missedList().map((p) => ({
+		src: "semEvento",
+		pk: p.pk,
+		msg: p.msg,
+		title: `${p.title ?? "Compromisso"} · ${p.name}`,
+		reason: `confirmado sem evento na agenda: ${p.start}`,
+		at: p.at,
+		preview: p.text.slice(0, 200),
+	}));
+	return [...missed, ...w("urgente"), ...hot, ...w("semana"), ...rest, ...w("antigas")]
 		.slice(0, limit)
 		.map(({ urgencia: _, ...i }: QueueItem & { urgencia?: number | null }) => i);
 }

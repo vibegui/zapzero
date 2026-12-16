@@ -138,6 +138,13 @@ try {
 		"base lists it",
 	);
 
+	// meetings are looked for in groups too, short messages included
+	const texts = wa.recentTexts(7);
+	ok(
+		texts.some((m) => m.group && m.text === "Eu levo!"),
+		"recentTexts reads groups and short messages",
+	);
+
 	// meetings: a booked one is looked up again after 6 h, so a deleted event comes back
 	const base0 = {
 		pk: FAKE.waiting,
@@ -145,6 +152,7 @@ try {
 		mine: 1,
 		text: "quinta 18h",
 		event: 1,
+		confirmed: 1,
 		title: "Demo",
 		start: "2099-01-01T18:00",
 		minutes: 30,

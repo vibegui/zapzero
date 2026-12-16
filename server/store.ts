@@ -391,6 +391,14 @@ db.run(`create table if not exists proposals (
 try {
 	db.run("alter table proposals add column checked integer"); // looked up in the calendar already
 } catch {}
+try {
+	db.run("alter table proposals add column confirmed integer"); // the owner is committed to it
+	// once: undecided rows of the last week were judged without context, groups or short confirmations
+	// ("fechado"); drop them so detectProposals looks again
+	db.query("delete from proposals where status = 'pending' and at > ?").run(
+		Date.now() - 7 * 86_400_000,
+	);
+} catch {}
 
 export type Proposal = {
 	msg: number;
@@ -400,11 +408,13 @@ export type Proposal = {
 	text: string;
 	/** 1 = a meeting/appointment with a day and time; 0 = looked at, not one */
 	event: number;
+	/** 1 = the owner is committed: they confirmed, or proposed and the other side accepted. null = before this existed */
+	confirmed: number | null;
 	title: string | null;
 	/** local "YYYY-MM-DDTHH:mm" */
 	start: string | null;
 	minutes: number | null;
-	/** pending (owner hasn't decided), booking, booked, dismissed, error */
+	/** pending (owner hasn't decided), booking, booked, known (the owner says it is in the calendar), dismissed, error */
 	status: string;
 	result: string | null;
 	event_id: string | null;
@@ -421,8 +431,8 @@ export const proposalSeen = () =>
 
 export function saveProposal(p: Omit<Proposal, "status" | "result" | "event_id" | "guests">) {
 	db.query(
-		"insert or ignore into proposals (msg, pk, at, mine, text, event, title, start, minutes, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
-	).run(p.msg, p.pk, p.at, p.mine, p.text, p.event, p.title, p.start, p.minutes);
+		"insert or ignore into proposals (msg, pk, at, mine, text, event, confirmed, title, start, minutes, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+	).run(p.msg, p.pk, p.at, p.mine, p.text, p.event, p.confirmed, p.title, p.start, p.minutes);
 }
 
 /** Meetings found in the last two weeks, dismissed ones too: a dismissed latest one hides older ones in its chat. */
@@ -439,7 +449,8 @@ export const uncheckedProposals = (now = Date.now()) =>
 	db
 		.query<Proposal, [number, number]>(
 			`select * from proposals where event = 1 and status in ('pending', 'booked')
-			and (checked is null or (status = 'pending' and checked < ?) or (status = 'booked' and checked < ?))`,
+			and (checked is null or (status = 'pending' and checked < ?) or (status = 'booked' and checked < ?))
+			order by coalesce(confirmed, 0) desc, start`,
 		)
 		.all(now - 3_600_000, now - 6 * 3_600_000);
 export const markChecked = (msg: number) =>
