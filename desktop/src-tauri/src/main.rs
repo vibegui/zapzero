@@ -6,6 +6,7 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
@@ -20,6 +21,9 @@ use tauri_plugin_shell::{process::CommandChild, ShellExt};
 struct Server(Mutex<Option<CommandChild>>);
 
 const TRAY: &str = "zap";
+/// A Skydive session is on: the menu bar shows its clock instead of the urgent count.
+static SESSION: AtomicBool = AtomicBool::new(false);
+
 /// Most urgent chats listed in the menu; the count next to the icon is the full number.
 const MENU_ITEMS: usize = 8;
 
@@ -206,6 +210,13 @@ fn menu(app: &AppHandle, inbox: Option<&serde_json::Value>) -> tauri::Result<Men
     )?)?;
     m.append(&MenuItem::with_id(
         app,
+        "hud",
+        "Parachute",
+        true,
+        None::<&str>,
+    )?)?;
+    m.append(&MenuItem::with_id(
+        app,
         "refresh",
         "Atualizar agora",
         true,
@@ -232,10 +243,63 @@ fn redraw(app: &AppHandle) {
         .as_ref()
         .map(|b| items(b, "urgente").len())
         .unwrap_or(0);
-    let _ = tray.set_title(if n > 0 { Some(n.to_string()) } else { None });
-    let _ = tray.set_tooltip(Some(format!("zapzero: {n} urgente(s)")));
+    if !SESSION.load(Ordering::Relaxed) {
+        let _ = tray.set_title(if n > 0 { Some(n.to_string()) } else { None });
+        let _ = tray.set_tooltip(Some(format!("zapzero: {n} urgente(s)")));
+    }
     if let Ok(m) = menu(app, inbox.as_ref()) {
         let _ = tray.set_menu(Some(m));
+    }
+}
+
+fn clock(ms: u64) -> String {
+    let s = ms / 1000;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
+    } else {
+        format!("{:02}:{:02}", s / 60, s % 60)
+    }
+}
+
+/// Parachute: every second, the session clock and the week left in the menu bar; the HUD opens when a
+/// Skydive session starts and closes when it ends.
+fn parachute(app: &AppHandle) {
+    let p = call("GET", "/api/parachute");
+    let Some(tray) = app.tray_by_id(TRAY) else {
+        return;
+    };
+    let session = p.as_ref().and_then(|p| p["session"].as_object().cloned());
+    let was = SESSION.swap(session.is_some(), Ordering::Relaxed);
+    let hud = app.get_webview_window("hud");
+    match session {
+        Some(s) => {
+            let ms = s.get("activeMs").and_then(|v| v.as_u64()).unwrap_or(0);
+            let left = p.as_ref().and_then(|p| p["quota"]["usedPercent"].as_f64());
+            let title = match left {
+                Some(u) => format!("⏱ {} · {}%", clock(ms), (100.0 - u).max(0.0).round()),
+                None => format!("⏱ {}", clock(ms)),
+            };
+            let _ = tray.set_title(Some(title));
+            let _ = tray.set_tooltip(Some("Parachute: sessão do Skydive"));
+            if !was {
+                if let Some(w) = &hud {
+                    let _ = w.show();
+                }
+            }
+        }
+        None if was => {
+            if let Some(w) = &hud {
+                let _ = w.hide();
+            }
+            redraw(app);
+        }
+        None => {}
+    }
+}
+
+fn show_hud(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("hud") {
+        let _ = w.show();
     }
 }
 
@@ -285,6 +349,36 @@ fn main() {
                 .hidden_title(true);
             let window = builder.build()?;
             place(&window);
+
+            // Parachute's HUD: small, above every window and Space, never takes the keyboard. Opens when a
+            // Skydive session starts; closing it hides it until the next one (or the menu's "Parachute")
+            let hud = WebviewWindowBuilder::new(app, "hud", WebviewUrl::App("index.html".into()))
+                .title("Parachute")
+                .inner_size(260.0, 150.0)
+                .resizable(false)
+                .decorations(false)
+                .always_on_top(true)
+                .visible_on_all_workspaces(true)
+                .skip_taskbar(true)
+                .focusable(false)
+                .visible(false)
+                .on_navigation(|url| !external(url))
+                .build()?;
+            // top right of zapzero's screen, inside its visible area
+            if let Ok(Some(m)) = window.current_monitor() {
+                let a = m.work_area();
+                let s = m.scale_factor();
+                let x = a.position.x as f64 / s + a.size.width as f64 / s - 280.0;
+                let y = a.position.y as f64 / s + 20.0;
+                let _ = hud.set_position(tauri::LogicalPosition::new(x, y));
+            }
+            let hw = hud.clone();
+            hud.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { api, .. } = e {
+                    api.prevent_close();
+                    let _ = hw.hide();
+                }
+            });
             // closing the window hides it: the menu bar icon keeps counting
             let w = window.clone();
             let h = app.handle().clone();
@@ -314,6 +408,7 @@ fn main() {
                     "open" => show(app, None),
                     "all" => show(app, Some("/c/urgente")),
                     "week" => show(app, Some("/c/semana")),
+                    "hud" => show_hud(app),
                     "quit" => app.exit(0),
                     "refresh" => {
                         let app = app.clone();
@@ -340,6 +435,14 @@ fn main() {
                 if let Ok(url) = Url::parse(&format!("http://127.0.0.1:{port}/?t={t}")) {
                     let _ = window.navigate(url);
                 }
+                if let Ok(url) = Url::parse(&format!("http://127.0.0.1:{port}/?t={t}#/parachute")) {
+                    let _ = hud.navigate(url);
+                }
+                let h = handle.clone();
+                std::thread::spawn(move || loop {
+                    parachute(&h);
+                    std::thread::sleep(Duration::from_secs(1));
+                });
                 loop {
                     redraw(&handle);
                     std::thread::sleep(Duration::from_secs(30));

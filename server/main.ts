@@ -27,6 +27,7 @@ import {
 } from "./inbox.ts";
 import { handleMcp } from "./mcp.ts";
 import { placeLeft } from "./place.ts";
+import * as skydive from "./skydive.ts";
 import { cohorts, type Who, weekOf } from "./stats.ts";
 import * as store from "./store.ts";
 import * as wa from "./wa.ts";
@@ -754,6 +755,9 @@ const cachedStats = () => {
 };
 app.get("/api/stats", (c) => c.json(cachedStats()));
 
+// Parachute: Skydive in use, session time, the week's quota. Read-only, no AI (skydive.ts)
+app.get("/api/parachute", (c) => c.json(skydive.status()));
+
 app.all("/api/*", (c) => c.json({ error: "route" }, 404));
 
 // Optional MCP endpoint for agents (deco Studio and others). Same token, as a Bearer header, x-zap-token or ?t=.
@@ -799,6 +803,7 @@ app.get("/*", serveStatic({ path: "./dist/index.html" }));
 const cmd = process.argv[2];
 if (cmd === "serve") {
 	store.resetInterrupted();
+	if (process.env.ZAP_PARACHUTE !== "0") skydive.start();
 	if (!existsSync("dist/index.html"))
 		console.warn("dist/ missing: run `bun run build` (or `bun run dev`)");
 	Bun.serve({ hostname: "127.0.0.1", port: PORT, fetch: app.fetch, idleTimeout: 60 });

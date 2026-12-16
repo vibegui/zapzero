@@ -24,6 +24,7 @@ import {
 	SlidersHorizontal,
 	Sparkles,
 	Tag,
+	Timer,
 	Undo2,
 	UserRound,
 	Users,
@@ -399,6 +400,14 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 				>
 					<ChartLine className="size-4" />
 					<span>{t("Desempenho")}</span>
+				</Link>
+				<Link
+					to="/sessao"
+					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+				>
+					<Timer className="size-4" />
+					<span>Parachute</span>
 				</Link>
 				<Link
 					to="/feitas"

@@ -14,6 +14,7 @@ import type { CategoryId } from "./api.ts";
 import { Category, Done, Shell, VoiceScreen } from "./app.tsx";
 import { ContactsScreen } from "./contacts.tsx";
 import { DigestScreen } from "./digest.tsx";
+import { ParachuteHud, ParachuteScreen } from "./parachute.tsx";
 import { StatsScreen } from "./stats.tsx";
 import "./styles.css";
 
@@ -82,6 +83,11 @@ const contatos = createRoute({
 	path: "/contatos",
 	component: ContactsScreen,
 });
+const sessao = createRoute({
+	getParentRoute: () => root,
+	path: "/sessao",
+	component: ParachuteScreen,
+});
 const done = createRoute({ getParentRoute: () => root, path: "/feitas", component: Done });
 
 // hash history: the panel lives inside iframes and under a mount path, the server never sees routes
@@ -96,6 +102,7 @@ const router = createRouter({
 		agenda,
 		grupos,
 		contatos,
+		sessao,
 		done,
 	]),
 	history: createHashHistory(),
@@ -143,10 +150,13 @@ window.addEventListener("keydown", (e) => {
 	}
 });
 
+// the Parachute window (#/parachute) is its own small page: no shell, no inbox polling
+const hud = location.hash.startsWith("#/parachute");
+if (hud) document.documentElement.classList.add("hud-page");
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
 		<QueryClientProvider client={qc}>
-			<RouterProvider router={router} />
+			{hud ? <ParachuteHud /> : <RouterProvider router={router} />}
 		</QueryClientProvider>
 	</StrictMode>,
 );

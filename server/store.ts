@@ -572,3 +572,53 @@ export const primaryEmail = (phone: string | null) =>
 	phone ? kvGet(`emails:primary:${phone}`) : null;
 export const setPrimaryEmail = (phone: string, email: string) =>
 	kvSet(`emails:primary:${phone}`, email);
+
+// ---- Parachute: Skydive sessions (skydive.ts) ----------------------------------------------
+
+db.run(`create table if not exists sessions (
+	id integer primary key autoincrement, start integer, end integer, active_ms integer,
+	pct_start real, pct_end real, saved integer)`);
+
+export type SessionRow = {
+	id: number;
+	start: number;
+	end: number | null;
+	active_ms: number;
+	pct_start: number | null;
+	pct_end: number | null;
+};
+
+export const startSession = (start: number, pct: number | null) =>
+	Number(
+		db
+			.query("insert into sessions (start, active_ms, pct_start, saved) values (?, 0, ?, ?)")
+			.run(start, pct, Date.now()).lastInsertRowid,
+	);
+export const saveSession = (id: number, last: number, activeMs: number) =>
+	db.query("update sessions set active_ms = ?, saved = ? where id = ?").run(activeMs, last, id);
+export const sessionSavedAt = (id: number) =>
+	db.query<{ saved: number }, [number]>("select saved from sessions where id = ?").get(id)?.saved ??
+	null;
+export const setSessionPct = (id: number, pct: number) =>
+	db.query("update sessions set pct_start = ? where id = ?").run(pct, id);
+export const endSession = (id: number, end: number, activeMs: number, pct: number | null) =>
+	db
+		.query("update sessions set end = ?, active_ms = ?, pct_end = ? where id = ?")
+		.run(end, activeMs, pct, id);
+/** The session left open by a server that stopped mid-session. */
+export const openSession = () => {
+	const r = db
+		.query<SessionRow & { saved: number }, []>(
+			"select * from sessions where end is null order by id desc limit 1",
+		)
+		.get();
+	return (
+		r && { id: r.id, start: r.start, activeMs: r.active_ms, last: r.saved, pctStart: r.pct_start }
+	);
+};
+export const lastSessions = (n: number) =>
+	db
+		.query<SessionRow, [number]>(
+			"select id, start, end, active_ms, pct_start, pct_end from sessions where end is not null order by id desc limit ?",
+		)
+		.all(n);

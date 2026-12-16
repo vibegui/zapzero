@@ -110,3 +110,58 @@ kbd {
 .tag-dot {
 	color: oklch(var(--tag-fg) var(--h));
 }
+
+/* Parachute HUD (decocms.com family: forest + lime, Phudu numbers) */
+@font-face {
+	font-family: "Phudu";
+	src: url("./fonts/phudu-latin.woff2") format("woff2");
+	font-weight: 300 900;
+	font-display: swap;
+}
+html.hud-page,
+html.hud-page body {
+	background: #07401a;
+	color-scheme: dark;
+	overflow: hidden;
+}
+.hud {
+	min-height: 100%;
+	box-sizing: border-box;
+	padding: 14px 18px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 2px;
+	background: #07401a;
+	color: #ebf8aa;
+	cursor: default;
+	user-select: none;
+}
+.hud-time {
+	font-family: "Phudu", var(--font-sans);
+	font-weight: 800;
+	font-size: 64px;
+	line-height: 1;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+	color: #d0ec1a;
+}
+.hud-dim {
+	opacity: 0.45;
+}
+.hud-sub,
+.hud-quota {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.35;
+}
+.hud-quota {
+	color: #a9f0db;
+}
+.hud-alert {
+	color: #fa7d00;
+}
+.hud-off {
+	background: #fa7d00;
+	color: #0a0a09;
+}

@@ -1,8 +1,16 @@
 import type { Digest } from "../server/ai.ts";
 import type { Person } from "../server/emails.ts";
 import type { CategoryId, Item } from "../server/inbox.ts";
+import type { Quota } from "../server/parachute.ts";
 import type { Week, Who } from "../server/stats.ts";
-import type { Decision, DecisionKind, Learned, Proposal, Voice } from "../server/store.ts";
+import type {
+	Decision,
+	DecisionKind,
+	Learned,
+	Proposal,
+	SessionRow,
+	Voice,
+} from "../server/store.ts";
 import type { Message } from "../server/wa.ts";
 import { t } from "./i18n.ts";
 
@@ -41,6 +49,14 @@ export type Stats = {
 	usage: Record<string, Partial<Record<DecisionKind, number>>>;
 	unread: Record<Who, number>;
 };
+/** /api/parachute: Skydive in use, the session clock, the week's quota (null = sem dado) */
+export type Parachute = {
+	running: boolean;
+	session: { start: number; activeMs: number; idle: boolean; pctStart: number | null } | null;
+	quota: Quota | null;
+	last: SessionRow | null;
+	recent: SessionRow[];
+};
 export type DecisionRow = Decision & {
 	name: string;
 	event: { status: "pending" | "ok" | "skipped" | "error"; result: string | null } | null;
@@ -74,6 +90,7 @@ export const api = {
 	/** is WhatsApp showing this chat now (read-only) */
 	showing: (pk: number) => call<{ shows: boolean }>(`showing/${pk}`),
 	stats: () => call<Stats>("stats"),
+	parachute: () => call<Parachute>("parachute"),
 	decisions: () => call<DecisionRow[]>("decisions"),
 	decide: (b: {
 		pk: number;
