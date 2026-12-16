@@ -6,7 +6,7 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
-import { archiveConfirmed, archiveWhenSent, inWhatsApp } from "./archive.ts";
+import { archiveConfirmed, archiveWhenSent, inWhatsApp, showsChat } from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -181,6 +181,12 @@ app.post("/api/open/:pk", (c) => {
 		await Bun.spawn(["open", "-b", front]).exited;
 	}).catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
+});
+
+// the panel got the focus back: is WhatsApp still on its chat? Read-only; false sends the panel to its list.
+app.get("/api/showing/:pk", async (c) => {
+	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
+	return c.json({ shows: !!chat && (await showsChat(chat)) });
 });
 
 // "vamos fazer zapzero": an agent points the open panel at a chat; the panel polls /api/goto, switches to

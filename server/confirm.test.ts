@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { confirmArchive } from "./confirm.ts";
+import { confirmArchive, menuShows } from "./confirm.ts";
 
 const fast = { tries: 3, wait: 1, sleep: async () => {} };
 const reads = (...r: boolean[]) => {
@@ -58,4 +58,16 @@ test("a click or a read that throws is an error, never a success", async () => {
 	);
 	expect(bad.ok).toBe(false);
 	expect(!bad.ok && bad.why).toContain("snapshot travou");
+});
+
+test("WhatsApp shows the chat only when its Chat menu names exactly it", () => {
+	const ana = { name: "Ana Souza", phone: "5511900000001" };
+	const menu = (who: string) => ["‎Open chat", "‎Archive", `‎${who}`, ""];
+	expect(menuShows(menu("Block Ana Souza"), ana)).toBe(true);
+	expect(menuShows(menu("Bloquear +55 11 90000-0001"), ana)).toBe(true);
+	expect(menuShows(menu("Block Ana Souza Lima"), ana)).toBe(false);
+	// a group (Exit group), the chat list, or nothing read: can't tell = not showing
+	expect(menuShows(menu("Exit group"), ana)).toBe(false);
+	expect(menuShows([""], ana)).toBe(false);
+	expect(menuShows(menu("Block Bruno"), { name: "Bruno", phone: null })).toBe(true);
 });

@@ -180,6 +180,8 @@ const EN: Record<string, string> = {
 	"{a} de {b}": "{a} of {b}",
 	"Nada aqui": "Nothing here",
 	"Escolha outra categoria.": "Pick another category.",
+	"Escolha uma conversa": "Pick a chat",
+	"Clique para abrir no WhatsApp.": "Click to open it in WhatsApp.",
 	desfazer: "undo",
 	"esperando há {t}": "waiting {t}",
 	"Ir para conversa": "Go to chat",

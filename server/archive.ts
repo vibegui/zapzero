@@ -4,7 +4,7 @@
 // Anything unexpected is a SKIP and nothing is archived. One chat at a time.
 
 import { statSync } from "node:fs";
-import { type ArchiveResult, confirmArchive } from "./confirm.ts";
+import { type ArchiveResult, confirmArchive, menuShows } from "./confirm.ts";
 import { WA_DIR } from "./env.ts";
 import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
@@ -39,6 +39,24 @@ function run(argv) {
 		return "ERR " + e;
 	}
 }`;
+
+// Read-only: the Chat menu's item names, without opening the menu, clicking or taking focus (~0.5 s).
+const MENU_JXA = `
+function run() {
+	const p = Application("System Events").processes.byName("WhatsApp");
+	return p.menuBars[0].menuBarItems.byName("\\u200eChat").menus[0].menuItems.name().join("\\n");
+}`;
+/** Is WhatsApp showing this chat now? false when it shows another, no chat, a group, or can't be read. */
+export async function showsChat(chat: Pick<Chat, "name" | "phone">): Promise<boolean> {
+	const r = Bun.spawn(["osascript", "-l", "JavaScript", "-e", MENU_JXA], {
+		stdout: "pipe",
+		stderr: "ignore",
+	});
+	const kill = setTimeout(() => r.kill(), 5_000);
+	const out = await new Response(r.stdout).text();
+	clearTimeout(kill);
+	return (await r.exited) === 0 && menuShows(out.split("\n"), chat);
+}
 
 let queue: Promise<unknown> = Promise.resolve();
 /**

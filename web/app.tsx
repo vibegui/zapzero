@@ -60,6 +60,14 @@ const ICONS: Record<CategoryId, typeof Flame> = {
 	outras: Archive, // not in the menu: only search reaches it
 };
 
+// WhatsApp opens only on the owner's click (a row, a search hit, Abrir), O, or an agent's show: never on
+// J/K, focus, reload or the next chat after an archive
+let openedAt = 0;
+const open = (pk: number, bg = false) => {
+	openedAt = Date.now();
+	api.open(pk, bg).catch(() => {});
+};
+
 export const useInbox = () =>
 	useQuery({ queryKey: ["inbox"], queryFn: api.inbox, refetchInterval: 30_000, enabled: !!TOKEN });
 
@@ -98,6 +106,8 @@ export function Shell() {
 		const cat =
 			inbox.data?.categories.find((c) => c.items.some((i) => i.pk === g.pk))?.id ?? "urgente";
 		navigate({ to: "/c/$cat", params: { cat }, search: { pk: g.pk } });
+		// the agent asked for it: WhatsApp shows the chat behind the panel
+		open(g.pk, true);
 	}, [goto.data, inbox.data, navigate]);
 	// before any child renders, so the first paint is already in the right language
 	setLang(inbox.data?.lang ?? "pt");
@@ -400,6 +410,7 @@ function Search({ inbox }: { inbox?: Inbox }) {
 							params: { cat: hits[0].category },
 							search: { pk: hits[0].pk },
 						});
+						open(hits[0].pk, true);
 						setQ("");
 						e.currentTarget.blur();
 					}
@@ -415,6 +426,7 @@ function Search({ inbox }: { inbox?: Inbox }) {
 							type="button"
 							onClick={() => {
 								navigate({ to: "/c/$cat", params: { cat: i.category }, search: { pk: i.pk } });
+								open(i.pk, true);
 								setQ("");
 							}}
 							className="flex w-full items-baseline gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-panel"
@@ -578,9 +590,9 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		return l && t(l);
 	};
 	const narrow = useNarrow();
-	const idx = Math.max(0, pk ? items.findIndex((i) => i.pk === pk) : 0);
-	// narrow: no pk = the list; a pk = that chat's screen
-	const item = narrow && !pk ? undefined : items[idx];
+	// no pk = the list, nothing picked; a pk = that chat's screen (narrow) or pane (wide)
+	const item = pk ? items.find((i) => i.pk === pk) : undefined;
+	const idx = item ? items.indexOf(item) : -1;
 	const [toast, setToast] = useState<Toast>(null);
 	const [arch, setArch] = useState<Map<number, ArchState>>(new Map());
 	const setArchOf = (p: number, s: ArchState | null) =>
@@ -592,11 +604,6 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	// read when an archive finishes, seconds after the click: the list and the open chat may have moved
 	const now = useRef({ items, pk: item?.pk });
 	now.current = { items, pk: item?.pk };
-	// the chat is read in WhatsApp Desktop, opened beside; the panel shows what to decide
-	const openPk = item?.pk;
-	useEffect(() => {
-		if (openPk) api.open(openPk, true).catch(() => {});
-	}, [openPk]);
 	// Limpeza: tick several, A clears them all (only zapzero's list; lastPk 0 = a chat with no synced message)
 	const bulk = view.kind === "cat" && view.id === "limpeza";
 	const viewId = view.kind === "dec" ? "dec" : view.id;
@@ -752,6 +759,27 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		decide.mutate({ pk: item.pk, lastPk: item.lastPk, kind, event });
 	};
 
+	// back in the panel: WhatsApp moved on (another chat, another screen, can't tell) = back to the list, quietly
+	useEffect(() => {
+		const onFocus = () => {
+			const p = now.current.pk;
+			// our own open hands the focus back ~1 s later, maybe before WhatsApp switched
+			if (!p || document.hidden || Date.now() - openedAt < 5_000) return;
+			api
+				.showing(p)
+				.catch(() => ({ shows: false }))
+				.then((r) => {
+					if (!r.shows && now.current.pk === p) select(undefined);
+				});
+		};
+		window.addEventListener("focus", onFocus);
+		document.addEventListener("visibilitychange", onFocus);
+		return () => {
+			window.removeEventListener("focus", onFocus);
+			document.removeEventListener("visibilitychange", onFocus);
+		};
+	});
+
 	useEffect(() => {
 		if (!toast) return;
 		// an error lasts longer; the failed row stays red in the list either way
@@ -782,7 +810,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				x: () => bulk && item && toggle(item.pk),
 				s: () => act("skip"),
 				i: () => act("ignore"),
-				o: () => item && api.open(item.pk),
+				o: () => item && open(item.pk),
 				z: undoToast,
 				escape: () => toast?.error && setToast(null),
 			};
@@ -858,7 +886,10 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 								)}
 								<button
 									type="button"
-									onClick={() => select(i.pk)}
+									onClick={() => {
+										select(i.pk);
+										open(i.pk, true);
+									}}
 									className={clsx(
 										"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
 										i.pk === item?.pk ? "bg-accent-soft" : "hover:bg-sunken",
@@ -939,12 +970,15 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						position={tf("{a} de {b}", { a: idx + 1, b: items.length })}
 						arch={arch.get(item.pk)}
 						act={act}
+						open={() => open(item.pk)}
 						next={idx < items.length - 1 ? () => move(1) : undefined}
 						handle={focusRef}
 						back={narrow ? () => select(undefined) : undefined}
 					/>
 				) : (
-					<Blank title={t("Nada aqui")}>{t("Escolha outra categoria.")}</Blank>
+					<Blank title={t(items.length ? "Escolha uma conversa" : "Nada aqui")}>
+						{t(items.length ? "Clique para abrir no WhatsApp." : "Escolha outra categoria.")}
+					</Blank>
 				)}
 				{toast && (
 					<div
@@ -1039,6 +1073,7 @@ function Review({
 	position,
 	arch,
 	act,
+	open,
 	next,
 	handle,
 	back,
@@ -1048,6 +1083,8 @@ function Review({
 	position: string;
 	arch?: ArchState;
 	act: (kind: DecisionKind, event?: boolean) => void;
+	/** show this chat in WhatsApp (the owner's click) */
+	open: () => void;
 	/** the next chat in the list; undefined on the last one */
 	next?: () => void;
 	handle: RefObject<FocusHandle | null>;
@@ -1211,7 +1248,7 @@ function Review({
 					</label>
 				)}
 				<div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
-					<Btn onClick={() => api.open(item.pk)} k="O">
+					<Btn onClick={open} k="O">
 						<ExternalLink className="size-4" /> {t("Abrir no WhatsApp")}
 					</Btn>
 					<Btn primary onClick={() => act("archive")} k="A" disabled={archiving}>

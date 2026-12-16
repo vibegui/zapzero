@@ -71,6 +71,8 @@ export const api = {
 	/** bg: WhatsApp shows the chat behind the panel, which keeps the keyboard (copilot) */
 	open: (pk: number, bg = false) =>
 		call<{ via: "chat" | "app" }>(`open/${pk}${bg ? "?bg=1" : ""}`, {}),
+	/** is WhatsApp showing this chat now (read-only) */
+	showing: (pk: number) => call<{ shows: boolean }>(`showing/${pk}`),
 	stats: () => call<Stats>("stats"),
 	decisions: () => call<DecisionRow[]>("decisions"),
 	decide: (b: {

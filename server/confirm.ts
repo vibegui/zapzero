@@ -37,3 +37,17 @@ export async function confirmArchive(
 				: said.replace(/^(SKIP|ERR) /, ""),
 	};
 }
+
+/**
+ * WhatsApp's Chat menu names the open chat: "Block Ana Souza" / "Bloquear 5511…". True when one item names
+ * exactly this chat (name, or the same number). Groups have no such item: false, as is "can't tell".
+ */
+export function menuShows(items: string[], chat: { name: string; phone: string | null }) {
+	const digits = (s: string) => s.replace(/\D/g, "");
+	return items.some((n) => {
+		const s = n.replace("‎", "").trim();
+		if (!s.includes(" ")) return false;
+		const who = s.slice(s.indexOf(" ") + 1);
+		return who === chat.name || (digits(who).length > 7 && digits(who) === chat.phone);
+	});
+}
