@@ -24,7 +24,7 @@ export function DigestScreen() {
 		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
-					<h1 className="text-[22px] font-semibold tracking-tight">{t("Resumo dos grupos")}</h1>
+					<h1 className="text-[34px]">{t("Resumo dos grupos")}</h1>
 					<p className="mt-1 text-sm text-muted">
 						{t(
 							"Uma vez por semana o seu Claude lê os grupos mais movimentados e resume o que rolou e o que envolve você.",

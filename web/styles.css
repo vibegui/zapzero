@@ -1,20 +1,26 @@
 @import "tailwindcss";
 
 :root {
-	--bg: #f6f5f1;
-	--panel: #ffffff;
-	--sunken: #efede7;
-	--line: #e3e0d8;
-	--ink: #1b1d1c;
-	--muted: #6b6f6c;
-	--faint: #9a9d99;
-	--accent: #128c5e;
-	--accent-ink: #ffffff;
-	--accent-soft: #dcf2e7;
-	--hot: #d4442e;
-	--hot-soft: #fbe3de;
-	--warn: #b7791f;
-	--bubble-me: #d9f4e4;
+	/* the deco family, as on zapzero.dev: cream, forest, lime; caju for what needs you, arara and jacarandá as accents */
+	--bg: #faf7ea;
+	--panel: #fefdfb;
+	--sunken: #f1efe3;
+	--line: #e2dfcf;
+	--ink: #0a0a09;
+	--muted: #565a4f;
+	--faint: #8c8f80;
+	--accent: #07401a;
+	--accent-ink: #faf7ea;
+	--accent-soft: #ebf8aa;
+	--lime: #d0ec1a;
+	--hot: #c95f00;
+	--hot-soft: #fff0dc;
+	--caju: #fa7d00;
+	--arara: #06467a;
+	--jaca: #d9cdf2;
+	--jaca-ink: #3b2a6b;
+	--warn: #a86a12;
+	--bubble-me: #ebf8aa;
 	--bubble-them: #ffffff;
 	--s1: #2a78d6;
 	--s2: #eb6834;
@@ -25,20 +31,25 @@
 }
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #0b0d0c;
-		--panel: #121514;
-		--sunken: #0f1211;
-		--line: #222826;
-		--ink: #e8ebe9;
-		--muted: #93a09a;
-		--faint: #5d6863;
-		--accent: #2fbf7f;
-		--accent-ink: #05130c;
-		--accent-soft: #11291e;
-		--hot: #f0705a;
-		--hot-soft: #2c1611;
+		--bg: #0a0a09;
+		--panel: #11130f;
+		--sunken: #0e100c;
+		--line: #23271f;
+		--ink: #faf7ea;
+		--muted: #a3a796;
+		--faint: #6b6f61;
+		--accent: #d0ec1a;
+		--accent-ink: #07401a;
+		--accent-soft: #1d2a08;
+		--lime: #d0ec1a;
+		--hot: #fa7d00;
+		--hot-soft: #2e1a05;
+		--caju: #fa7d00;
+		--arara: #7fb4e6;
+		--jaca: #261f3a;
+		--jaca-ink: #d9cdf2;
 		--warn: #e0a84a;
-		--bubble-me: #123326;
+		--bubble-me: #16300f;
 		--bubble-them: #1a1f1d;
 		--s1: #3987e5;
 		--s2: #d95926;
@@ -63,9 +74,51 @@
 	--color-hot: var(--hot);
 	--color-hot-soft: var(--hot-soft);
 	--color-warn: var(--warn);
+	--color-lime: var(--lime);
+	--color-caju: var(--caju);
+	--color-arara: var(--arara);
+	--color-jaca: var(--jaca);
+	--color-jaca-ink: var(--jaca-ink);
 	--color-bubble-me: var(--bubble-me);
 	--color-bubble-them: var(--bubble-them);
 	--font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--font-display: "Phudu", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* bundled, like site/: the panel makes no font calls to a CDN */
+@font-face {
+	font-family: "Inter Variable";
+	src: url("./fonts/inter-latin.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Phudu";
+	src: url("./fonts/phudu-latin.woff2") format("woff2");
+	font-weight: 300 900;
+	font-display: swap;
+}
+
+/* titles and big numbers in Phudu, as on zapzero.dev; labels in mono caps */
+h1,
+.display {
+	font-family: var(--font-display);
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: -0.01em;
+	line-height: 0.95;
+}
+.kicker {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+::selection {
+	background: var(--accent);
+	color: var(--accent-ink);
 }
 
 html,
@@ -112,12 +165,6 @@ kbd {
 }
 
 /* Parachute HUD (decocms.com family: forest + lime, Phudu numbers) */
-@font-face {
-	font-family: "Phudu";
-	src: url("./fonts/phudu-latin.woff2") format("woff2");
-	font-weight: 300 900;
-	font-display: swap;
-}
 html.hud-page,
 html.hud-page body {
 	background: #07401a;
@@ -125,6 +172,7 @@ html.hud-page body {
 	overflow: hidden;
 }
 .hud {
+	position: relative;
 	min-height: 100%;
 	box-sizing: border-box;
 	padding: 14px 18px;
@@ -168,6 +216,22 @@ html.hud-page body {
 .hud-off .hud-time,
 .hud-off .hud-quota {
 	color: #0a0a09;
+}
+/* confirmed meetings with no calendar event: caju, top right, never hidden by the session state */
+.hud-badge {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	border-radius: 999px;
+	background: #fa7d00;
+	color: #0a0a09;
+	padding: 2px 9px;
+	font-size: 11px;
+	font-weight: 700;
+}
+.hud-off .hud-badge {
+	background: #07401a;
+	color: #d0ec1a;
 }
 .hud-btn {
 	border-radius: 999px;

@@ -70,6 +70,14 @@ export function ParachuteHud() {
 			: null;
 	return (
 		<div className={off ? "hud hud-off h-full" : "hud h-full"} data-tauri-drag-region>
+			{!!p?.semEvento && (
+				<span
+					className="hud-badge"
+					title={`${p.semEvento} confirmado(s) sem evento na agenda: veja no zapzero`}
+				>
+					{p.semEvento} sem evento
+				</span>
+			)}
 			{!p ? (
 				<p className="hud-sub">{q.error ? "zapzero fora do ar" : "…"}</p>
 			) : p.session ? (
@@ -122,7 +130,7 @@ export function ParachuteScreen() {
 	const q = useQuery({ queryKey: ["parachute"], queryFn: api.parachute, refetchInterval: 1000 });
 	return (
 		<div className="flex-1 overflow-y-auto p-6">
-			<h1 className="text-lg font-semibold">Parachute</h1>
+			<h1 className="text-[34px]">Parachute</h1>
 			<p className="mt-1 text-sm text-muted">
 				O tempo da sessão do Skydive (só conta com o Mac em uso) e quanto da cota da semana resta.
 			</p>

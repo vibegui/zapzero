@@ -64,7 +64,7 @@ function Body({ s }: { s: Stats }) {
 	const series = SERIES.map((x) => ({ ...x, label: t(x.label) }));
 	return (
 		<section className="mx-auto w-full min-w-0 max-w-5xl overflow-y-auto px-6 py-6">
-			<h1 className="text-[22px] font-semibold tracking-tight">{t("Desempenho")}</h1>
+			<h1 className="text-[34px]">{t("Desempenho")}</h1>
 			<p className="mt-1 mb-5 text-sm text-muted">
 				{t(
 					'Últimas 13 semanas, pela semana em que alguém puxou conversa com você. Conta como "puxou" a mensagem que chega depois da sua e depois de 1 h de silêncio, pra que um papo ao vivo não vire dezenas de cobranças.',
@@ -223,7 +223,7 @@ function Body({ s }: { s: Stats }) {
 function Tile({ v, l, n }: { v: string; l: string; n: string }) {
 	return (
 		<div className="rounded-xl border border-line bg-panel p-4">
-			<div className="text-[28px] font-semibold tracking-tight tabular-nums">{v}</div>
+			<div className="display text-[40px] tabular-nums">{v}</div>
 			<div className="text-[13px] text-ink">{l}</div>
 			<div className="mt-1 text-[11px] text-faint">{n}</div>
 		</div>

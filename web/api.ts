@@ -32,6 +32,19 @@ export type Inbox = {
 		emails: string[];
 		primary: string | null;
 	})[];
+	/** "Confirmados sem evento na agenda": meetings the owner confirmed that have no calendar event, soonest first */
+	semEvento: (Proposal & {
+		name: string;
+		group: boolean;
+		phone: string | null;
+		emails: string[];
+		primary: string | null;
+	})[];
+	/** whether the last runs could look for meetings and read the calendar (null = never ran) */
+	semEventoHealth: {
+		detect: { at: number; ok: boolean; why?: string } | null;
+		calendar: { at: number; ok: boolean; why?: string } | null;
+	};
 	/** Claude Code found: replies with a time can create a calendar event */
 	calendar: boolean;
 	areas: { id: string; label: string; builtin: boolean }[];
@@ -63,6 +76,8 @@ export type QueueItem = {
 };
 /** /api/parachute: Skydive in use, the session clock, the week's quota (null = sem dado) */
 export type Parachute = {
+	/** confirmed meetings with no calendar event: the HUD's badge */
+	semEvento?: number;
 	running: boolean;
 	session: { start: number; activeMs: number; idle: boolean; pctStart: number | null } | null;
 	quota: Quota | null;
@@ -182,7 +197,7 @@ export const api = {
 	suggest: () => call<{ ok: true; count: number }>("suggest", {}),
 	saveVoice: (b: { perfil: Record<string, string>; voz: string }) => call<{ ok: true }>("voice", b),
 	suggestVoice: () => call<Voice>("voice/suggest", {}),
-	proposal: (msg: number, b: { action: "accept" | "dismiss"; emails?: string[] }) =>
+	proposal: (msg: number, b: { action: "accept" | "dismiss" | "known"; emails?: string[] }) =>
 		call<{ ok: true }>(`proposal/${msg}`, b),
 	digest: () => call<{ digest: Digest | null; running: boolean }>("digest"),
 	makeDigest: () => call<{ running: boolean }>("digest", {}),

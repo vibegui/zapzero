@@ -34,7 +34,7 @@ export function AgendaScreen() {
 	}, [booking, qc]);
 	return (
 		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
-			<h1 className="text-[22px] font-semibold tracking-tight">{t("Pendências")}</h1>
+			<h1 className="text-[34px]">{t("Pendências")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{t(
 					"Compromissos com dia e hora que apareceram nas conversas e não estão na sua agenda. Diga o que falta, aceite, e o seu Claude marca no calendário e convida quem você marcar.",
@@ -57,9 +57,7 @@ export function AgendaScreen() {
 			</div>
 			{rest.length > 0 && (
 				<>
-					<h2 className="mt-10 text-[13px] font-medium tracking-wide text-faint uppercase">
-						{t("Marcados")}
-					</h2>
+					<h2 className="kicker mt-10 text-faint">{t("Marcados")}</h2>
 					<div className="mt-2 grid gap-2">
 						{rest.map((p) => (
 							<Card key={p.msg} p={p} />
@@ -209,8 +207,8 @@ function Card({ p }: { p: P }) {
 							{p.status === "booking" && <Loader2 className="size-3.5 animate-spin" />}
 							{p.status === "booking"
 								? t("seu Claude está marcando…")
-								: p.status === "booked"
-									? `${p.result ?? t("marcado")}${p.guests ? tf(" · convidou {g}", { g: p.guests.replaceAll(",", ", ") }) : ""}`
+								: p.status === "booked" || p.status === "known"
+									? `${t(p.result ?? "marcado")}${p.guests ? tf(" · convidou {g}", { g: p.guests.replaceAll(",", ", ") }) : ""}`
 									: tf("não deu: {r}", { r: p.result ?? "" })}
 						</div>
 					)}

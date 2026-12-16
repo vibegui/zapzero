@@ -48,7 +48,7 @@ export function ContactsScreen() {
 		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
-					<h1 className="text-[22px] font-semibold tracking-tight">{t("Contatos e e-mails")}</h1>
+					<h1 className="text-[34px]">{t("Contatos e e-mails")}</h1>
 					<p className="mt-1 text-sm text-muted">
 						{t(
 							"O e-mail de cada pessoa, pra convidar sem perguntar. Vem dos Contatos do Mac, do que a pessoa escreveu na conversa e dos convidados das suas reuniões, que o seu Claude procura no calendário.",
@@ -93,9 +93,7 @@ export function ContactsScreen() {
 			/>
 			{pending.length > 0 && (
 				<>
-					<h2 className="mt-6 text-xs font-semibold uppercase tracking-wide text-faint">
-						{tf("Sugestões ({n})", { n: pending.length })}
-					</h2>
+					<h2 className="kicker mt-6 text-faint">{tf("Sugestões ({n})", { n: pending.length })}</h2>
 					<ul className="mt-2 grid gap-2">
 						{pending.map((p) => (
 							<Row key={p.pk} p={p} set={set.mutate} star={primary.mutate} />
@@ -103,9 +101,7 @@ export function ContactsScreen() {
 					</ul>
 				</>
 			)}
-			<h2 className="mt-6 text-xs font-semibold uppercase tracking-wide text-faint">
-				{t("Mais próximos primeiro")}
-			</h2>
+			<h2 className="kicker mt-6 text-faint">{t("Mais próximos primeiro")}</h2>
 			<ul className="mt-2 grid gap-2">
 				{rest.map((p) => (
 					<Row key={p.pk} p={p} set={set.mutate} star={primary.mutate} />

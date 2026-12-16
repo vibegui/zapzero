@@ -32,7 +32,6 @@ export function tReason(r: string) {
 }
 
 const EN: Record<string, string> = {
-	"controlando o WhatsApp": "driving WhatsApp",
 	controlando: "driving",
 	trocar: "switch",
 	"Qual caixa o zapzero controla": "Which inbox zapzero drives",
@@ -108,7 +107,7 @@ const EN: Record<string, string> = {
 	"Resumo dos grupos": "Group digest",
 	Desempenho: "Performance",
 	Feitas: "Done",
-	"Seu jeito": "Your voice",
+	"Seu perfil": "Your profile",
 	"atualizando…": "refreshing…",
 	"lido há {t}": "read {t} ago",
 	"sem leitura": "not read yet",
@@ -123,12 +122,7 @@ const EN: Record<string, string> = {
 	Não: "No",
 	"Nenhuma agora. ✨ para pedir.": "None right now. ✨ to ask.",
 	// app.tsx: category + focus
-	"Aberto no WhatsApp: aperte Enter lá para enviar a {name}; depois eu arquivo":
-		"Opened in WhatsApp: press Enter there to send to {name}; then I archive it",
-	"Texto copiado: cole na conversa com {name}": "Text copied: paste it in the chat with {name}",
 	"{name}: arquivada no WhatsApp": "{name}: archived in WhatsApp",
-	"{name}: saiu daqui, mas não arquivei no WhatsApp ({why})":
-		"{name}: removed here, but not archived in WhatsApp ({why})",
 	"{n} marcadas para arquivar": "{n} marked to archive",
 	"{n} resolvidas": "{n} done",
 	"Marcar todas": "Select all",
@@ -188,32 +182,12 @@ const EN: Record<string, string> = {
 	"Escolha uma conversa": "Pick a chat",
 	"Clique para abrir no WhatsApp.": "Click to open it in WhatsApp.",
 	desfazer: "undo",
-	"esperando há {t}": "waiting {t}",
 	"Ir para conversa": "Go to chat",
 	"O Mac não tem o texto desta conversa (só sincroniza ~3 meses).":
 		"The Mac doesn't have this chat's text (it only syncs ~3 months).",
-	"no convite de": "on the invite for",
-	"reescrevendo com o que você escolheu, no seu tom…":
-		"rewriting with what you picked, in your tone…",
-	"Não deu pra reescrever ({e}); o texto ficou com as escolhas coladas.":
-		"Couldn't rewrite ({e}); your picks were pasted into the text as is.",
-	"Sem rascunho: escreva, ou R para gerar": "No draft: write one, or R to generate",
-	"Escreva a resposta": "Write your reply",
-	"Ao responder ou resolver, garantir a call no calendário com":
-		"On reply or done, make sure the call is on the calendar with",
-	"você combinou: «{agreed}» · seu Claude acha o evento ou cria, e convida":
-		"you agreed: «{agreed}» · your Claude finds or creates the event, and invites",
-	"Ao responder, criar o evento no meu calendário": "On reply, create the event in my calendar",
-	"· seu Claude cria": "· your Claude creates it",
-	", só na sua agenda, sem convidados": ", only on your calendar, no guests",
-	"Me passa seu e-mail que te mando o convite?": "What's your email? I'll send you the invite.",
-	"+ pedir o e-mail dele pro convite": "+ ask for their email for the invite",
 	convidar: "invite",
-	"· recebe o convite do Google por e-mail": "· gets the Google invite by email",
-	"Responder no WhatsApp": "Reply in WhatsApp",
 	Arquivar: "Archive",
 	"Arquivar {name}": "Archive {name}",
-	"Novo rascunho": "New draft",
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
@@ -226,24 +200,6 @@ const EN: Record<string, string> = {
 	"Copiado: cole no Claude Code": "Copied: paste it into Claude Code",
 	'Conecte o zapzero ao meu Claude Code: leia https://zapzero.dev/llms.txt e siga a seção "Connect your Claude". Sem internet, o mesmo arquivo está em http://127.0.0.1:8810/llms.txt.':
 		'Connect zapzero to my Claude Code: read https://zapzero.dev/llms.txt and follow "Connect your Claude". Offline, the same file is at http://127.0.0.1:8810/llms.txt.',
-	Copiloto: "Copilot",
-	"Ver conversa aqui": "Show chat here",
-	"A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.":
-		"The chat is open in WhatsApp, beside this. Here, only what to do.",
-	"(sem número: procure a conversa lá)": "(no number: find the chat there)",
-	"Arquivar tira daqui e arquiva no WhatsApp (abre a conversa e clica em Arquivar lá).":
-		"Archive removes it here and archives it in WhatsApp (opens the chat and clicks Archive there).",
-	"Responder abre a conversa no WhatsApp com o texto escrito. Só sai quando você aperta Enter lá.":
-		"Reply opens the chat in WhatsApp with the text typed in. It only goes out when you press Enter there.",
-	edita: "edit",
-	"escolhe o que falta": "pick what's missing",
-	navega: "navigate",
-	"abre a conversa": "open the chat",
-	"responde editando": "reply while editing",
-	"Falta você decidir {n} coisas": "{n} things left for you to decide",
-	"Falta você decidir uma coisa": "One thing left for you to decide",
-	"outro…": "other…",
-	"escreva e Enter": "type and Enter",
 	// app.tsx: done
 	respondida: "replied",
 	resolvida: "done",
@@ -256,13 +212,13 @@ const EN: Record<string, string> = {
 	"erro no evento:": "event error:",
 	"Nada ainda.": "Nothing yet.",
 	// app.tsx: voice
-	"Li suas mensagens e escrevi como você escreve. Confere antes dos rascunhos seguirem isso?":
-		"I read your messages and wrote down how you write. Check it before drafts follow it?",
+	"Li suas mensagens e anotei quem você é. Confere antes da triagem usar isso?":
+		"I read your messages and noted who you are. Check it before triage uses it?",
 	"Conferir →": "Review →",
-	"A IA leu suas mensagens, suas conversas mais ativas e seus grupos, e escreveu isto. A triagem e os rascunhos seguem esse texto: aceite ou ajuste cada parte.":
-		"The AI read your messages, your most active chats and your groups, and wrote this. Triage and drafts follow it: accept or adjust each part.",
-	"A triagem e os rascunhos seguem este texto. Mude quando quiser.":
-		"Triage and drafts follow this text. Change it whenever you like.",
+	"A IA leu suas mensagens, suas conversas mais ativas e seus grupos, e escreveu isto. A triagem e os resumos seguem esse texto: aceite ou ajuste cada parte.":
+		"The AI read your messages, your most active chats and your groups, and wrote this. Triage and summaries follow it: accept or adjust each part.",
+	"A triagem e os resumos seguem este texto. Mude quando quiser.":
+		"Triage and summaries follow this text. Change it whenever you like.",
 	"Depois do primeiro scan a IA preenche isto a partir das suas conversas.":
 		"After the first scan the AI fills this in from your chats.",
 	"Quem é você": "Who you are",
@@ -279,15 +235,11 @@ const EN: Record<string, string> = {
 	"Adicionar ao meu jeito": "Add to my voice",
 	Descartar: "Discard",
 	// agenda.tsx
-	"Compromissos com dia e hora que apareceram nas conversas, seus ou da outra pessoa. Aceite e o seu Claude marca no calendário e convida quem você marcar.":
-		"Meetings with a day and time that came up in your chats, proposed by you or the other person. Accept and your Claude books it on your calendar and invites whoever you tick.",
 	"Precisa do Claude Code instalado, com um conector de calendário.":
 		"Needs Claude Code installed, with a calendar connector.",
 	"Nada proposto agora.": "Nothing proposed right now.",
 	Marcados: "Booked",
 	"Você para": "You to",
-	"Sem e-mail conhecido: o evento fica só na sua agenda.":
-		"No known email: the event stays on your calendar only.",
 	"seu Claude está marcando…": "your Claude is booking it…",
 	marcado: "booked",
 	" · convidou {g}": " · invited {g}",
@@ -407,4 +359,40 @@ const EN: Record<string, string> = {
 		"Reply in WhatsApp. Archive leaves this list only once WhatsApp shows the chat archived.",
 	"Sem número: arquivar daqui não funciona. Arquive no WhatsApp; ela sai daqui na próxima leitura.":
 		"No number: archiving from here doesn't work. Archive it in WhatsApp; it leaves on the next read.",
+	// missed.tsx: confirmed meetings with no calendar event
+	"Confirmados sem evento na agenda": "Confirmed, not on your calendar",
+	"Sem evento na agenda": "Not on your calendar",
+	"Você combinou nas conversas e não há evento no calendário.":
+		"You agreed to these in chats and there is no calendar event.",
+	"Não consegui procurar compromissos nas conversas: {why}":
+		"Couldn't look for meetings in your chats: {why}",
+	"Não consegui conferir a agenda: {why}. Os itens ficam aqui até você decidir.":
+		"Couldn't check your calendar: {why}. Items stay here until you decide.",
+	"Mostrar menos": "Show less",
+	"Ver todos os {n}": "See all {n}",
+	hoje: "today",
+	amanhã: "tomorrow",
+	grupo: "group",
+	"seu Claude está criando o evento…": "your Claude is creating the event…",
+	"convida {e}": "invites {e}",
+	"só na sua agenda, sem convidados": "only on your calendar, no guests",
+	"Criar evento": "Create event",
+	"Já está na agenda": "Already on my calendar",
+	"Não é compromisso": "Not a meeting",
+	"Abrir a conversa no WhatsApp": "Open the chat in WhatsApp",
+	Conversa: "Chat",
+	"você disse que já está na agenda": "you said it is on your calendar",
+	"já estava na agenda": "was already on your calendar",
+	// app.tsx: short sidebar labels
+	Decisões: "Decisions",
+	Urgente: "Urgent",
+	"Esta semana": "This week",
+	"Mais antigas": "Older",
+	Esperando: "Waiting on them",
+	Resumos: "Summaries",
+	Contatos: "Contacts",
+	"Conversas de Urgente, Esta semana e Mais antigas com uma decisão sua pendente":
+		"Chats from Urgent, This week and Older with a decision pending on you",
+	"Compromissos achados nas conversas, para marcar ou descartar":
+		"Meetings found in your chats, to book or dismiss",
 };

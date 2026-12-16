@@ -80,7 +80,7 @@ function SetupGmail({ s }: { s: GmailSetup }) {
 	return (
 		<div className="grid flex-1 place-items-center p-6">
 			<div className="max-w-sm text-center text-sm text-muted">
-				<h1 className="mb-2 text-lg font-semibold text-ink">Gmail pelo deco Studio</h1>
+				<h1 className="mb-3 text-[28px] text-ink">Gmail pelo deco Studio</h1>
 				{step}
 				{err && <p className="mt-3 text-hot">{err}</p>}
 				<button
@@ -166,7 +166,7 @@ export function SourceList({ src: pick }: { src: string }) {
 	return (
 		<div className="flex min-w-0 flex-1 flex-col">
 			<div className="flex items-center gap-2 border-b border-line px-5 py-3">
-				<h1 className="flex-1 font-semibold">{name}</h1>
+				<h1 className="flex-1 text-[26px]">{name}</h1>
 				<span className="text-xs text-faint">
 					{!st ? "nunca lido" : st.ok ? `lido ${ago(st.at)}` : `falhou ${ago(st.at)}`} ·{" "}
 					{items.length}

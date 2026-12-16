@@ -6,6 +6,7 @@ import {
 	ArrowLeft,
 	BookUser,
 	CalendarDays,
+	CalendarX,
 	ChartLine,
 	Check,
 	CheckCheck,
@@ -53,6 +54,7 @@ import {
 	TOKEN,
 } from "./api.ts";
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
+import { MissedBlock } from "./missed.tsx";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
 	urgente: Flame,
@@ -64,6 +66,17 @@ const ICONS: Record<CategoryId, typeof Flame> = {
 	outras: Archive, // not in the menu: only search reaches it
 };
 
+/** Sidebar labels: one line each at the sidebar's width (the full label is the hover title and the list's header) */
+const SHORT: Record<CategoryId, string> = {
+	urgente: "Urgente",
+	semana: "Esta semana",
+	antigas: "Mais antigas",
+	acompanhar: "Esperando",
+	grupos: "Grupos",
+	limpeza: "Limpeza",
+	outras: "Fora da caixa",
+};
+
 // WhatsApp opens only on the owner's click (a row, a search hit, Abrir), O, an agent's show, or the next chat
 // after an archive the owner confirmed (archiving is their action: the review goes on). Never on J/K, focus, reload
 let openedAt = 0;
@@ -71,6 +84,8 @@ const open = (pk: number, bg = false) => {
 	openedAt = Date.now();
 	api.open(pk, bg).catch(() => {});
 };
+/** the owner's click or O on an item outside the lists (the "sem evento" block) */
+export const openChat = (pk: number) => open(pk);
 
 export const useInbox = () =>
 	useQuery({ queryKey: ["inbox"], queryFn: api.inbox, refetchInterval: 30_000, enabled: !!TOKEN });
@@ -171,6 +186,8 @@ export function Shell() {
 						))}
 					</nav>
 				</div>
+				{/* above every list: a meeting the owner confirmed with no calendar event is the one thing not to miss */}
+				<MissedBlock />
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
@@ -238,7 +255,7 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 				</span>
 				<span className={clsx("min-w-0 leading-tight", !compact && "flex-1")}>
 					{!compact && (
-						<span className="block text-[11px] font-medium tracking-wide text-faint">
+						<span className="block whitespace-nowrap text-[11px] font-medium tracking-wide text-faint">
 							zapzero · {t("controlando")}
 						</span>
 					)}
@@ -344,29 +361,44 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
 				<Search inbox={inbox} />
-				<Link
-					to="/agenda"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<CalendarDays className="size-4" />
-					<span className="flex-1 truncate">{t("Pendências")}</span>
-					<span className="text-xs tabular-nums text-faint">
-						{inbox?.proposals.filter((p) => p.status === "pending").length || ""}
-					</span>
-				</Link>
+				{(inbox?.semEvento.length ?? 0) > 0 && (
+					<Link
+						to="/agenda"
+						className="mb-1 flex items-center gap-2 rounded-xl bg-hot-soft px-2.5 py-2.5 text-[13px] font-medium text-ink hover:brightness-95"
+					>
+						<CalendarX className="size-4 shrink-0 text-caju" />
+						<span className="flex-1 whitespace-nowrap">{t("Sem evento na agenda")}</span>
+						<span className="display grid h-6 min-w-6 place-items-center rounded-full bg-caju px-1.5 text-[15px] text-white tabular-nums">
+							{inbox?.semEvento.length}
+						</span>
+					</Link>
+				)}
 				<Link
 					to="/decisoes"
+					title={t("Conversas de Urgente, Esta semana e Mais antigas com uma decisão sua pendente")}
 					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<Scale className="size-4" />
-					{/* wraps instead of cutting: "Decisões pendentes" next to a 3-digit count must read whole */}
-					<span className="min-w-0 flex-1 leading-snug">{t("Decisões pendentes")}</span>
+					<span className="flex-1 whitespace-nowrap">{t("Decisões")}</span>
 					<span className="text-xs tabular-nums text-faint">
 						{inbox ? viewItems(inbox, { kind: "dec" }).items.length || "" : ""}
 					</span>
 				</Link>
+				<Link
+					to="/agenda"
+					title={t("Compromissos achados nas conversas, para marcar ou descartar")}
+					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+				>
+					<CalendarDays className="size-4" />
+					<span className="flex-1 whitespace-nowrap">{t("Pendências")}</span>
+					<span className="text-xs tabular-nums text-faint">
+						{inbox?.proposals.filter((p) => p.status === "pending").length || ""}
+					</span>
+				</Link>
+				{/* above: what needs you (views across the lists). Below: where each chat is */}
+				<div className="mx-3 my-2 border-t border-line" />
 				{inbox?.categories
 					.filter((c) => c.id !== "outras")
 					.map((c) => {
@@ -376,13 +408,14 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 								key={c.id}
 								to="/c/$cat"
 								params={{ cat: c.id }}
+								title={t(c.label)}
 								className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
 								activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 							>
 								<Icon
 									className={clsx("size-4", c.id === "urgente" && c.items.length > 0 && "text-hot")}
 								/>
-								<span className="flex-1 truncate">{t(c.label)}</span>
+								<span className="flex-1 whitespace-nowrap">{t(SHORT[c.id])}</span>
 								<span className="text-xs tabular-nums text-faint">{c.items.length || ""}</span>
 							</Link>
 						);
@@ -393,7 +426,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<Newspaper className="size-4" />
-					<span className="flex-1 truncate">{t("Resumo dos grupos")}</span>
+					<span className="flex-1 whitespace-nowrap">{t("Resumos")}</span>
 				</Link>
 				<Link
 					to="/contatos"
@@ -401,7 +434,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<BookUser className="size-4" />
-					<span className="flex-1 truncate">{t("Contatos e e-mails")}</span>
+					<span className="flex-1 whitespace-nowrap">{t("Contatos")}</span>
 				</Link>
 				<Areas inbox={inbox} />
 				<Link
@@ -434,7 +467,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<UserRound className="size-4" />
-					<span className="flex-1">{t("Seu jeito")}</span>
+					<span className="flex-1">{t("Seu perfil")}</span>
 					{(inbox?.voice.state === "suggested" || inbox?.learned) && (
 						<span className="size-2 rounded-full bg-accent" />
 					)}
@@ -592,9 +625,7 @@ function Areas({ inbox }: { inbox?: Inbox }) {
 	const areas = inbox.areas.filter((a) => counts.get(a.id));
 	return (
 		<>
-			<div className="mt-4 mb-1 px-3 text-[11px] font-medium tracking-wide text-faint uppercase">
-				{t("Tags")}
-			</div>
+			<div className="kicker mt-5 mb-1.5 px-3 text-faint">{t("Tags")}</div>
 			{areas.map((a) => (
 				<Link
 					key={a.id}
@@ -608,7 +639,7 @@ function Areas({ inbox }: { inbox?: Inbox }) {
 					<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
 				</Link>
 			))}
-			<div className="mt-3 mb-1 flex items-center justify-between px-3 text-[11px] font-medium tracking-wide text-faint uppercase">
+			<div className="kicker mt-4 mb-1.5 flex items-center justify-between px-3 text-faint">
 				<span>{t("Sugestões")}</span>
 				<button
 					type="button"
@@ -969,9 +1000,9 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[300px]",
 				)}
 			>
-				<header className="flex items-baseline justify-between px-5 pt-5 pb-3">
-					<h1 className="text-[15px] font-semibold tracking-tight">{t(label)}</h1>
-					<span className="text-xs tabular-nums text-faint">{items.length}</span>
+				<header className="flex items-baseline justify-between px-5 pt-6 pb-4">
+					<h1 className="text-[26px]">{t(label)}</h1>
+					<span className="display text-[26px] tabular-nums text-faint">{items.length}</span>
 				</header>
 				{bulk && items.length > 0 && (
 					<div className="flex items-center gap-2 px-5 pb-3 text-xs">
@@ -1192,7 +1223,7 @@ function toneText(tom: Item["tom"]) {
 function Field({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
 	return (
 		<div>
-			<div className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+			<div className="kicker mb-1.5 text-faint">
 				{t(title)}
 				{hint && <span className="ml-1 normal-case tracking-normal">· {t(hint)}</span>}
 			</div>
@@ -1252,7 +1283,7 @@ function Review({
 					</button>
 				)}
 				<div className="min-w-0 flex-1">
-					<div className="truncate text-[15px] font-semibold tracking-tight">{item.name}</div>
+					<div className="truncate text-[17px] font-semibold tracking-tight">{item.name}</div>
 					<div className="truncate text-xs text-muted">
 						{areaLabel ? `${areaLabel} · ` : ""}
 						{tf("última mensagem {d}", { d: when(item.lastAt) })}
@@ -1315,10 +1346,8 @@ function Review({
 								</div>
 							)}
 							{b.decisao && (
-								<div className="rounded-xl border border-accent/40 bg-accent-soft px-4 py-3">
-									<div className="text-[11px] font-medium tracking-wide text-accent uppercase">
-										{t("Você decide")}
-									</div>
+								<div className="rounded-2xl bg-jaca px-5 py-4">
+									<div className="kicker text-jaca-ink">{t("Você decide")}</div>
 									<div className="mt-0.5 text-[15px] font-medium">{b.decisao}</div>
 									<div className="mt-1 text-[13px] text-muted">
 										{t("Em jogo:")} {b.em_jogo || <Missing>a conversa não diz</Missing>}
@@ -1459,12 +1488,12 @@ function Btn({
 			onClick={onClick}
 			disabled={disabled}
 			className={clsx(
-				"inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors disabled:opacity-70",
+				"inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors disabled:opacity-70",
 				primary
-					? "bg-accent px-4 text-accent-ink hover:brightness-110"
+					? "bg-accent px-5 text-accent-ink hover:brightness-110"
 					: quiet
 						? "px-2 text-faint hover:bg-sunken hover:text-ink"
-						: "border border-line text-muted hover:bg-sunken hover:text-ink",
+						: "border border-line bg-panel text-ink hover:bg-sunken",
 			)}
 		>
 			{children}
@@ -1501,7 +1530,7 @@ export function Done() {
 	});
 	return (
 		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-6">
-			<h1 className="mb-4 text-[15px] font-semibold tracking-tight">{t("Feitas")}</h1>
+			<h1 className="mb-5 text-[34px]">{t("Feitas")}</h1>
 			<ul className="divide-y divide-line rounded-xl border border-line bg-panel">
 				{list.data?.map((d) => (
 					<li key={`${d.pk}:${d.last_pk}`} className="flex items-start gap-3 px-4 py-3">
@@ -1564,9 +1593,7 @@ function VoiceBanner() {
 		>
 			<Sparkles className="size-3.5 text-accent" />
 			<span className="flex-1">
-				{t(
-					"Li suas mensagens e escrevi como você escreve. Confere antes dos rascunhos seguirem isso?",
-				)}
+				{t("Li suas mensagens e anotei quem você é. Confere antes da triagem usar isso?")}
 			</span>
 			<span className="font-medium text-accent">{t("Conferir →")}</span>
 		</button>
@@ -1598,14 +1625,14 @@ export function VoiceScreen() {
 		"mt-1.5 w-full resize-y rounded-xl border border-line bg-panel px-4 py-2.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-accent";
 	return (
 		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
-			<h1 className="text-[22px] font-semibold tracking-tight">{t("Seu jeito")}</h1>
+			<h1 className="text-[34px]">{t("Seu perfil")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{v.state === "suggested"
 					? t(
-							"A IA leu suas mensagens, suas conversas mais ativas e seus grupos, e escreveu isto. A triagem e os rascunhos seguem esse texto: aceite ou ajuste cada parte.",
+							"A IA leu suas mensagens, suas conversas mais ativas e seus grupos, e escreveu isto. A triagem e os resumos seguem esse texto: aceite ou ajuste cada parte.",
 						)
 					: v.state === "accepted"
-						? t("A triagem e os rascunhos seguem este texto. Mude quando quiser.")
+						? t("A triagem e os resumos seguem este texto. Mude quando quiser.")
 						: t("Depois do primeiro scan a IA preenche isto a partir das suas conversas.")}
 			</p>
 
