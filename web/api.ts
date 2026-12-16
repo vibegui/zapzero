@@ -48,6 +48,8 @@ export type Inbox = {
 	/** Claude Code found: replies with a time can create a calendar event */
 	calendar: boolean;
 	areas: { id: string; label: string; builtin: boolean }[];
+	/** snoozed now, every source, soonest back first */
+	snoozed: Snoozed[];
 	suggestions: {
 		id: string;
 		label: string;
@@ -56,6 +58,16 @@ export type Inbox = {
 		pks: number[];
 		names: string[];
 	}[];
+};
+export type Snoozed = {
+	/** "wa:<pk>" or a source item's key */
+	key: string;
+	src: string;
+	pk?: number;
+	title: string;
+	preview: string;
+	until: number;
+	at: number;
 };
 export type Stats = {
 	weeks: Record<Who, Week[]>;
@@ -160,6 +172,9 @@ export const api = {
 	decideItem: (b: { key: string; rev: string; kind: "done" | "skip" | "ignore" }) =>
 		call<{ ok: true }>("items/decide", b),
 	undoItem: (b: { key: string; rev: string }) => call<{ ok: true }>("items/undo", b),
+	/** zapzero's list only: hides the item until `until` (ms) or a new message */
+	snooze: (b: { key: string; until: number }) => call<{ ok: true; until: string }>("snooze", b),
+	unsnooze: (key: string) => call<{ ok: true }>("unsnooze", { key }),
 	refreshItems: () => call<{ ok: true }>("items/refresh", {}),
 	focus: (mode: string | null) => call<Parachute>("focus", { mode }),
 	goal: (pct: number | null) => call<Parachute>("parachute/goal", { pct }),

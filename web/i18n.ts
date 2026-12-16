@@ -191,6 +191,27 @@ const EN: Record<string, string> = {
 	Resolvida: "Done",
 	Pular: "Skip",
 	"Ignorar sempre": "Always ignore",
+	// snooze (web/snooze.tsx)
+	Adiar: "Snooze",
+	Adiados: "Snoozed",
+	adia: "snooze",
+	desfaz: "undo",
+	"Amanhã, 9h": "Tomorrow, 9 AM",
+	"Em 3 dias, 9h": "In 3 days, 9 AM",
+	"Próxima semana: segunda, 9h": "Next week: Monday, 9 AM",
+	"Em 2 semanas": "In 2 weeks",
+	"Escolher data e hora": "Pick a date and time",
+	"Data e hora": "Date and time",
+	"Adiar: volta para o topo da lista. Uma mensagem nova traz antes.":
+		"Snooze: it comes back to the top of its list. A new message brings it back sooner.",
+	"{name}: adiada até {d}": "{name}: snoozed until {d}",
+	"volta {d}": "back {d}",
+	"Voltar agora": "Bring back now",
+	"Adiados: voltam na hora marcada ou com mensagem nova":
+		"Snoozed: back at the set time or with a new message",
+	"Fora das listas até a hora marcada, ou até chegar mensagem nova. Só no zapzero: nada foi arquivado nem marcado como lido.":
+		"Out of the lists until the set time, or until a new message arrives. zapzero only: nothing was archived or marked as read.",
+	"Nada adiado. Adie qualquer item com Z.": "Nothing snoozed. Snooze any item with Z.",
 	Filtros: "Filters",
 	Conversas: "Chats",
 	Fechar: "Close",

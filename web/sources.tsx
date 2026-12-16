@@ -2,9 +2,10 @@
 // by link; D/S/I change only zapzero's list. Nothing is answered, archived or marked read from here.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { AlarmClock, ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ago, api, type GmailSetup, type RankedItem } from "./api.ts";
+import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
 
 const NAMES: Record<string, string> = { deco: "deco.chat", gmail: "Gmail" };
 
@@ -117,7 +118,11 @@ export function SourceList({ src: pick }: { src: string }) {
 	});
 	const items = q.data?.items ?? [];
 	const [sel, setSel] = useState(0);
-	const [last, setLast] = useState<{ item: RankedItem; text: string } | null>(null);
+	/** the last change, for undo; snoozed = undo removes the snooze */
+	const [last, setLast] = useState<{ item: RankedItem; text: string; snoozed?: boolean } | null>(
+		null,
+	);
+	const [snoozing, setSnoozing] = useState(false);
 	const cur = items[Math.min(sel, items.length - 1)];
 	const name = NAMES[pick] ?? pick;
 	const decide = useMutation({
@@ -132,9 +137,22 @@ export function SourceList({ src: pick }: { src: string }) {
 			qc.invalidateQueries({ queryKey: ["items", src] });
 		},
 	});
+	// zapzero's list only: the item leaves until `until` or a new message, the next one is picked
+	const snooze = useMutation({
+		mutationFn: (b: { item: RankedItem; until: number }) =>
+			api.snooze({ key: b.item.key, until: b.until }),
+		onSuccess: (_r, b) => {
+			setLast({ item: b.item, text: `adiada até ${snoozeWhen(b.until)}`, snoozed: true });
+			qc.invalidateQueries({ queryKey: ["items", src] });
+			qc.invalidateQueries({ queryKey: ["inbox"] });
+		},
+	});
 	const undo = () =>
 		last &&
-		api.undoItem({ key: last.item.key, rev: last.item.rev }).then(() => {
+		(last.snoozed
+			? api.unsnooze(last.item.key)
+			: api.undoItem({ key: last.item.key, rev: last.item.rev })
+		).then(() => {
 			setLast(null);
 			qc.invalidateQueries({ queryKey: ["items", src] });
 		});
@@ -150,7 +168,8 @@ export function SourceList({ src: pick }: { src: string }) {
 				d: () => cur && decide.mutate({ item: cur, kind: "done" }),
 				s: () => cur && decide.mutate({ item: cur, kind: "skip" }),
 				i: () => cur && decide.mutate({ item: cur, kind: "ignore" }),
-				z: () => void undo(),
+				z: () => cur && setSnoozing((v) => !v),
+				u: () => void undo(),
 			};
 			const fn = run[e.key.toLowerCase()];
 			if (fn) {
@@ -229,8 +248,28 @@ export function SourceList({ src: pick }: { src: string }) {
 				>
 					<ExternalLink className="size-4" /> Abrir <kbd className="text-[10px] opacity-70">O</kbd>
 				</button>
+				<div className="relative">
+					<button
+						type="button"
+						disabled={!cur}
+						onClick={() => setSnoozing((v) => !v)}
+						className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-medium disabled:opacity-40"
+					>
+						<AlarmClock className="size-4" /> Adiar <kbd className="text-[10px] opacity-70">Z</kbd>
+					</button>
+					{snoozing && cur && (
+						<SnoozeMenu
+							className="absolute bottom-full left-0 mb-2"
+							onPick={(until) => {
+								setSnoozing(false);
+								snooze.mutate({ item: cur, until });
+							}}
+							onClose={() => setSnoozing(false)}
+						/>
+					)}
+				</div>
 				<span className="text-xs text-faint">
-					D resolvida · S pula · I ignora sempre · J/K próxima · Z desfaz
+					D resolvida · S pula · I ignora sempre · Z adia · J/K próxima · U desfaz
 				</span>
 				{last && (
 					<span className="ml-auto text-xs text-muted">

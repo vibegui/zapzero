@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import {
+	AlarmClock,
 	Archive,
 	ArrowLeft,
 	BookUser,
@@ -59,6 +60,7 @@ import {
 } from "./api.ts";
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 import { MissedBlock } from "./missed.tsx";
+import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
 	urgente: Flame,
@@ -440,6 +442,16 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 						);
 					})}
 				<Link
+					to="/adiados"
+					title={t("Adiados: voltam na hora marcada ou com mensagem nova")}
+					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+				>
+					<AlarmClock className="size-4" />
+					<span className="flex-1 whitespace-nowrap">{t("Adiados")}</span>
+					<span className="text-xs tabular-nums text-faint">{inbox?.snoozed.length || ""}</span>
+				</Link>
+				<Link
 					to="/grupos"
 					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
@@ -779,6 +791,8 @@ type Toast = {
 	error?: boolean;
 	/** an archive done in WhatsApp: undo would only clear zapzero's note, not unarchive */
 	noUndo?: boolean;
+	/** a snooze: undo removes it (key "wa:<pk>") */
+	snooze?: string;
 } | null;
 /** archiving a chat: the item stays in the list until WhatsApp shows it archived */
 type ArchState = { state: "pending" } | { state: "error"; why: string };
@@ -876,7 +890,13 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	});
 	const undoToast = () => {
 		if (!toast || toast.error || toast.noUndo) return;
-		if (toast.many)
+		if (toast.snooze) {
+			const p = toast.pk;
+			api.unsnooze(toast.snooze).then(() => {
+				setToast(null);
+				qc.invalidateQueries({ queryKey: ["inbox"] }).then(() => select(p));
+			});
+		} else if (toast.many)
 			api.undoMany({ items: toast.many }).then(() => {
 				setToast(null);
 				qc.invalidateQueries({ queryKey: ["inbox"] });
@@ -996,6 +1016,30 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		if (!i?.lastPk || arch.get(i.pk)?.state === "pending") return;
 		decide.mutate({ pk: i.pk, lastPk: i.lastPk, kind: "archive" });
 	};
+	/** zapzero's list only: off every list until `until` or a new message; the review goes on like an archive */
+	const snooze = (i: Item, until: number) => {
+		const key = `wa:${i.pk}`;
+		leave(i.pk, true);
+		api
+			.snooze({ key, until })
+			.then(() =>
+				setToast({
+					text: tf("{name}: adiada até {d}", { name: i.name, d: snoozeWhen(until) }),
+					pk: i.pk,
+					lastPk: i.lastPk ?? 0,
+					snooze: key,
+				}),
+			)
+			.catch((e) =>
+				setToast({
+					text: tf("{name}: {why}", { name: i.name, why: (e as Error).message }),
+					pk: i.pk,
+					lastPk: i.lastPk ?? 0,
+					error: true,
+				}),
+			)
+			.finally(() => qc.invalidateQueries({ queryKey: ["inbox"] }));
+	};
 	const act = (kind: DecisionKind, event?: boolean) => {
 		if (!item?.lastPk) return;
 		if (kind === "archive") return archive(item);
@@ -1054,7 +1098,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				s: () => act("skip"),
 				i: () => act("ignore"),
 				o: () => item && open(item.pk),
-				z: undoToast,
+				z: () => focusRef.current?.snooze(),
+				u: undoToast,
 				escape: () => toast?.error && setToast(null),
 			};
 			if (run[k]) {
@@ -1213,6 +1258,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						position={tf("{a} de {b}", { a: idx + 1, b: items.length })}
 						arch={arch.get(item.pk)}
 						act={act}
+						snooze={(until) => snooze(item, until)}
 						open={() => open(item.pk)}
 						next={idx < items.length - 1 ? () => move(1) : undefined}
 						handle={focusRef}
@@ -1255,7 +1301,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 										onClick={undoToast}
 										className="inline-flex items-center gap-1 font-medium opacity-80 hover:opacity-100"
 									>
-										<Undo2 className="size-3.5" /> {t("desfazer")} <kbd>Z</kbd>
+										<Undo2 className="size-3.5" /> {t("desfazer")} <kbd>U</kbd>
 									</button>
 								)
 							)}
@@ -1316,6 +1362,7 @@ function Review({
 	position,
 	arch,
 	act,
+	snooze,
 	open,
 	next,
 	handle,
@@ -1326,6 +1373,8 @@ function Review({
 	position: string;
 	arch?: ArchState;
 	act: (kind: DecisionKind, event?: boolean) => void;
+	/** snooze until (ms) */
+	snooze: (until: number) => void;
 	/** show this chat in WhatsApp (the owner's click) */
 	open: () => void;
 	/** the next chat in the list; undefined on the last one */
@@ -1339,7 +1388,8 @@ function Review({
 	// a call agreed earlier in the chat (pending invite): resolving it also books the call
 	const pendingCall = calendar && item.invite != null;
 	const done = () => act("done", pendingCall && eventOn);
-	handle.current = { done };
+	const [snoozing, setSnoozing] = useState(false);
+	handle.current = { done, snooze: () => setSnoozing((v) => !v) };
 	const b = item.brief;
 	const tone = toneText(item.tom);
 	const archiving = arch?.state === "pending";
@@ -1504,6 +1554,21 @@ function Review({
 							</>
 						)}
 					</Btn>
+					<div className="relative">
+						<Btn onClick={() => setSnoozing((v) => !v)} k="Z">
+							<AlarmClock className="size-4" /> {t("Adiar")}
+						</Btn>
+						{snoozing && (
+							<SnoozeMenu
+								className="absolute bottom-full left-0 mb-2"
+								onPick={(until) => {
+									setSnoozing(false);
+									snooze(until);
+								}}
+								onClose={() => setSnoozing(false)}
+							/>
+						)}
+					</div>
 					{next && (
 						<Btn onClick={next} k="J">
 							<SkipForward className="size-3.5" /> {t("Próxima")}
@@ -1529,7 +1594,7 @@ function Review({
 								"Sem número: arquivar daqui não funciona. Arquive no WhatsApp; ela sai daqui na próxima leitura.",
 							)}{" "}
 					<kbd>D</kbd> {t("resolvida")} · <kbd>S</kbd> {t("pula")} · <kbd>I</kbd>{" "}
-					{t("ignora sempre")}
+					{t("ignora sempre")} · <kbd>Z</kbd> {t("adia")} · <kbd>U</kbd> {t("desfaz")}
 				</div>
 			</footer>
 		</>
@@ -1539,6 +1604,8 @@ function Review({
 type FocusHandle = {
 	/** resolve; also books a pending call when its toggle is on */
 	done: () => void;
+	/** open or close the snooze menu (Z) */
+	snooze: () => void;
 };
 
 function Btn({

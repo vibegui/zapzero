@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { PORT, TOKEN } from "./env.ts";
-import { type Item, REVIEW_CATEGORIES } from "./inbox.ts";
+import { type Item, REVIEW_CATEGORIES, SNOOZE_PRESETS } from "./inbox.ts";
 
 type Api = (route: string, body?: unknown) => Promise<unknown>;
 
@@ -47,7 +47,7 @@ const semEvento = (p: SemEvento) => ({
 
 /** Screens `panel {screen}` may switch the open panel to (web/main.tsx routes). /s/… = the source it drives. */
 export const SCREEN =
-	/^\/(c\/[a-z]+|a\/[\w-]+|s\/(wa|deco|gmail)|decisoes|agenda|grupos|contatos|desempenho|sessao|feitas|voz)$/;
+	/^\/(c\/[a-z]+|a\/[\w-]+|s\/(wa|deco|gmail)|decisoes|agenda|grupos|contatos|desempenho|sessao|feitas|voz|adiados)$/;
 
 /** "Para o agente Skydive": what the panel shows, /skydive.txt serves and the copy button copies. Never the token. */
 export function agentNotice(lang: "pt" | "en", port: number, tokenFile: string) {
@@ -86,12 +86,14 @@ function server(api: Api) {
 				categories: { id: string; label: string; items: Item[] }[];
 				semEvento: SemEvento[];
 				semEventoHealth: unknown;
+				snoozed: { key: string; until: number }[];
 			};
 			const review = box.categories.filter((c) => (REVIEW_CATEGORIES as string[]).includes(c.id));
 			return text({
 				semEvento: box.semEvento.map(semEvento),
 				semEventoHealth: box.semEventoHealth,
 				snapshotAt: iso(box.snapshotAt),
+				snoozed: box.snoozed.map((x) => ({ ...x, until: iso(x.until) })),
 				decisoes: review.flatMap((c) =>
 					c.items
 						.filter((i) => i.brief?.decisao)
@@ -278,6 +280,34 @@ function server(api: Api) {
 	);
 
 	s.registerTool(
+		"snooze",
+		{
+			description:
+				"Snooze an item (\"remind me later\"): it leaves every list and the session queue until `until`, and comes back at the top of its list. A new incoming message in that chat or thread brings it back early. Allowed without asking each time: it changes only zapzero's list, never WhatsApp, Gmail or deco.chat (nothing archived or marked read). pk = a WhatsApp chat (from inbox/session); key = a deco.chat or Gmail item (from session's queue). When: until (ISO date-time), or days (n days from now at 9:00 local), or preset: amanha (tomorrow 9h), 3dias (in 3 days 9h), segunda (next Monday 9h), 2semanas (in 2 weeks 9h). Undo with unsnooze. inbox lists what is snoozed (snoozed).",
+			inputSchema: {
+				pk: z.number().int().optional(),
+				key: z.string().optional(),
+				until: z.string().optional(),
+				days: z.number().min(0).max(365).optional(),
+				preset: z.enum(SNOOZE_PRESETS).optional(),
+			},
+		},
+		async ({ pk, key, ...when }) => {
+			const r = (await api("snooze", { key: key ?? `wa:${pk}`, ...when })) as { error?: string };
+			return r.error ? { ...text(r), isError: true } : text(r);
+		},
+	);
+
+	s.registerTool(
+		"unsnooze",
+		{
+			description: "Bring a snoozed item back now (pk for a WhatsApp chat, key for the others).",
+			inputSchema: { pk: z.number().int().optional(), key: z.string().optional() },
+		},
+		async ({ pk, key }) => text(await api("unsnooze", { key: key ?? `wa:${pk}` })),
+	);
+
+	s.registerTool(
 		"refresh",
 		{
 			description:
@@ -290,7 +320,7 @@ function server(api: Api) {
 		"panel",
 		{
 			description:
-				"Open the zapzero panel (MCP App screen). screen = switch the owner's open panel to a screen: /c/<urgente|semana|antigas|acompanhar|grupos|limpeza>, /a/<area id>, /decisoes, /agenda, /grupos, /contatos, /desempenho, /sessao, /feitas, /voz, or the source it drives: /s/wa, /s/deco, /s/gmail. panel: false = no panel open.",
+				"Open the zapzero panel (MCP App screen). screen = switch the owner's open panel to a screen: /c/<urgente|semana|antigas|acompanhar|grupos|limpeza>, /a/<area id>, /decisoes, /agenda, /grupos, /contatos, /desempenho, /sessao, /feitas, /voz, /adiados (snoozed), or the source it drives: /s/wa, /s/deco, /s/gmail. panel: false = no panel open.",
 			inputSchema: { screen: z.string().regex(SCREEN).optional() },
 			_meta: { ui: { resourceUri: PANEL }, "ui/resourceUri": PANEL },
 		},

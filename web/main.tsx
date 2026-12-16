@@ -15,6 +15,7 @@ import { Category, Done, Shell, VoiceScreen } from "./app.tsx";
 import { ContactsScreen } from "./contacts.tsx";
 import { DigestScreen } from "./digest.tsx";
 import { ParachuteHud, ParachuteScreen } from "./parachute.tsx";
+import { SnoozedScreen } from "./snooze.tsx";
 import { SourceList } from "./sources.tsx";
 import { StatsScreen } from "./stats.tsx";
 import "./styles.css";
@@ -98,6 +99,11 @@ const sessao = createRoute({
 	component: ParachuteScreen,
 });
 const done = createRoute({ getParentRoute: () => root, path: "/feitas", component: Done });
+const adiados = createRoute({
+	getParentRoute: () => root,
+	path: "/adiados",
+	component: SnoozedScreen,
+});
 
 // hash history: the panel lives inside iframes and under a mount path, the server never sees routes
 const router = createRouter({
@@ -114,6 +120,7 @@ const router = createRouter({
 		sessao,
 		source,
 		done,
+		adiados,
 	]),
 	history: createHashHistory(),
 });

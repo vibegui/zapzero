@@ -27,6 +27,10 @@ import {
 	missedEvents,
 	type PendingInvite,
 	rankItems,
+	SNOOZE_PRESETS,
+	snoozeDays,
+	snoozePreset,
+	snoozeState,
 } from "./inbox.ts";
 import { agentNotice, handleMcp, noticeText, SCREEN } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
@@ -143,6 +147,7 @@ app.get("/api/inbox", (c) => {
 		Date.now(),
 		pendingInvites(),
 		store.briefs(),
+		store.snoozes(),
 	);
 	return c.json({
 		snapshotAt: wa.snapshotAt(),
@@ -162,7 +167,72 @@ app.get("/api/inbox", (c) => {
 		proposals: proposalList(),
 		semEvento: missedList(),
 		semEventoHealth: ai.proposalHealth(),
+		snoozed: snoozedList(all),
 	});
+});
+
+// ---- snooze: only zapzero's list. Nothing is archived or marked read anywhere ---------------------
+
+/** What is snoozed now, every source, soonest back first. */
+function snoozedList(chats = wa.chats()) {
+	const byPk = new Map(chats.map((x) => [`wa:${x.pk}`, x]));
+	const now = Date.now();
+	return [...store.snoozes().values()]
+		.flatMap((s) => {
+			const ch = byPk.get(s.key);
+			const it = ch ? null : store.item(s.key);
+			if (!ch && !it) return [];
+			if (snoozeState(s, ch ? ch.lastInAt : (it?.at ?? null), now) !== "asleep") return [];
+			return [
+				{
+					key: s.key,
+					src: ch ? "wa" : it!.src,
+					pk: ch?.pk,
+					title: ch ? ch.name : it!.title,
+					preview: (ch ? ch.preview : it!.preview).slice(0, 160),
+					until: s.until,
+					at: s.at,
+				},
+			];
+		})
+		.sort((a, b) => a.until - b.until);
+}
+
+const SnoozeReq = z.object({
+	/** "wa:<pk>" or a source item's key */
+	key: z.string().min(3).max(300),
+	/** ms or ISO; or days (n days from now at 9:00); or a preset */
+	until: z.union([z.number(), z.string().max(40)]).optional(),
+	days: z.number().min(0).max(365).optional(),
+	preset: z.enum(SNOOZE_PRESETS).optional(),
+});
+app.post("/api/snooze", async (c) => {
+	const p = SnoozeReq.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	const { key, until, days, preset } = p.data;
+	const at =
+		until != null
+			? new Date(until).getTime()
+			: days != null
+				? snoozeDays(days)
+				: preset
+					? snoozePreset(preset)
+					: Number.NaN;
+	if (!(at > Date.now() && at < Date.now() + 366 * 86_400_000))
+		return c.json({ error: "until: a future time within a year" }, 400);
+	const pk = key.match(/^wa:(\d+)$/)?.[1];
+	const ch = pk ? wa.chats().find((x) => x.pk === Number(pk)) : null;
+	const it = pk ? null : store.item(key);
+	if (!ch && !it) return c.json({ error: "item" }, 404);
+	store.snooze(key, at, ch ? ch.lastInAt : (it?.at ?? null));
+	return c.json({ ok: true, key, until: new Date(at).toISOString() });
+});
+// "Voltar agora", and undo of a snooze
+app.post("/api/unsnooze", async (c) => {
+	const p = SnoozeReq.pick({ key: true }).safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	store.unsnooze(p.data.key);
+	return c.json({ ok: true });
 });
 
 app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30)));
@@ -850,6 +920,7 @@ function queue(limit = 20): QueueItem[] {
 		Date.now(),
 		pendingInvites(),
 		store.briefs(),
+		store.snoozes(),
 	);
 	const w = (id: "urgente" | "semana" | "antigas") =>
 		box[id].map((i) => ({
@@ -862,7 +933,13 @@ function queue(limit = 20): QueueItem[] {
 			brief: i.brief && { decisao: i.brief.decisao, pendente: i.brief.pendente },
 		}));
 	const others = SOURCES.flatMap(({ source }) =>
-		rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()),
+		rankItems(
+			store.items(source.id),
+			store.itemTriages(),
+			store.itemDecisions(),
+			Date.now(),
+			store.snoozes(),
+		),
 	).map((i) => ({
 		src: i.src,
 		key: i.key,
@@ -905,7 +982,13 @@ app.get("/api/sources", (c) =>
 				ready: status != null || source.id === "gmail",
 				status,
 				count: status
-					? rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()).length
+					? rankItems(
+							store.items(source.id),
+							store.itemTriages(),
+							store.itemDecisions(),
+							Date.now(),
+							store.snoozes(),
+						).length
 					: null,
 			};
 		}),
@@ -916,7 +999,13 @@ app.get("/api/items/:src", (c) => {
 	return c.json({
 		status: store.sourceStatus(src),
 		refreshing: running != null || sourcing,
-		items: rankItems(store.items(src), store.itemTriages(), store.itemDecisions()),
+		items: rankItems(
+			store.items(src),
+			store.itemTriages(),
+			store.itemDecisions(),
+			Date.now(),
+			store.snoozes(),
+		),
 	});
 });
 const ItemRef = z.object({ key: z.string().min(3).max(300), rev: z.string().max(100) });
@@ -1127,6 +1216,8 @@ if (cmd === "serve") {
 		store.decisions(),
 		Date.now(),
 		pendingInvites(),
+		store.briefs(),
+		store.snoozes(),
 	);
 	for (const k of CATEGORIES) {
 		const items = box[k.id];

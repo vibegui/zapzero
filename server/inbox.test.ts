@@ -7,6 +7,9 @@ import {
 	meetingCandidates,
 	missedEvents,
 	rankItems,
+	type Snooze,
+	snoozePreset,
+	snoozeState,
 	type Text,
 } from "./inbox.ts";
 import type { Decision, Proposal, Triage } from "./store.ts";
@@ -323,4 +326,87 @@ test("other sources: decided and own-last items leave; urgent first, then the ol
 	expect(r[0]!.urgencia).toBe(3);
 	expect(r[1]!.urgencia).toBeNull();
 	expect(r[1]!.reason).toContain("aguardando triagem");
+});
+
+// ---- snooze ----
+
+const zz = (key: string, until: number, last_in: number | null): Snooze => ({
+	key,
+	until,
+	last_in,
+	at: now - day,
+});
+
+test("snooze: asleep until due, woke at the top for a day, then plain again", () => {
+	const s = zz("wa:1", now + day, now - day);
+	expect(snoozeState(undefined, now, now)).toBeNull();
+	expect(snoozeState(s, now - day, now)).toBe("asleep");
+	expect(snoozeState(s, now - day, now + day)).toBe("woke"); // due
+	expect(snoozeState(s, now - day, now + 2 * day + 1)).toBeNull(); // woke over a day ago
+	// a new incoming message after the snooze wakes it early
+	expect(snoozeState(s, now - 60_000, now)).toBe("woke");
+	// the same message it was snoozed on does not
+	expect(snoozeState(s, now - day, now - 1)).toBe("asleep");
+	// no incoming message ever, then one arrives
+	expect(snoozeState(zz("wa:1", now + day, null), null, now)).toBe("asleep");
+	expect(snoozeState(zz("wa:1", now + day, null), now - 1, now)).toBe("woke");
+});
+
+test("snooze: a chat leaves every list (outras too) and comes back first in its own", () => {
+	const chats = [chat(1), chat(2), chat(3, { lastMine: true })];
+	const triage = new Map([
+		[1, tri(1)],
+		[2, tri(2, { urgencia: 0, p_sim: 0.5 })],
+	]);
+	const asleep = new Map([
+		["wa:1", zz("wa:1", now + day, now - day)],
+		["wa:3", zz("wa:3", now + day, now - day)],
+	]);
+	const box = buildInbox(chats, triage, new Map(), new Map(), now, new Map(), new Map(), asleep);
+	const all = Object.values(box).flat();
+	expect(all.map((i) => i.pk)).toEqual([2]);
+	// due: chat 2 outscores chat 1 by triage, but the woken chat goes first in the same list
+	const woke = new Map([["wa:2", zz("wa:2", now - 60_000, now - day)]]);
+	const back = buildInbox(chats, triage, new Map(), new Map(), now, new Map(), new Map(), woke);
+	const list = Object.values(back).find((l) => l.some((i) => i.pk === 2))!;
+	expect(list[0]!.pk).toBe(2);
+	// early: a new message in chat 1 after its snooze
+	const early = new Map([["wa:1", zz("wa:1", now + 7 * day, now - 2 * day)]]);
+	const b2 = buildInbox(chats, triage, new Map(), new Map(), now, new Map(), new Map(), early);
+	expect(
+		Object.values(b2)
+			.flat()
+			.some((i) => i.pk === 1),
+	).toBe(true);
+});
+
+test("snooze: source items leave the ranking until due or a newer message", () => {
+	const base = { src: "gmail", title: "t", who: "x", preview: "", url: "https://x", mine: 0 };
+	const list = [
+		{ ...base, key: "gmail:a", id: "a", rev: "1", at: now - day },
+		{ ...base, key: "gmail:b", id: "b", rev: "1", at: now - 2 * day },
+	];
+	const keys = (m: Map<string, Snooze>) =>
+		rankItems(list, new Map(), new Map(), now, m).map((i) => i.key);
+	expect(keys(new Map([["gmail:a", zz("gmail:a", now + day, now - day)]]))).toEqual(["gmail:b"]);
+	// gmail:b woke (due): first, ahead of a
+	expect(keys(new Map([["gmail:b", zz("gmail:b", now - 1, now - 2 * day)]]))).toEqual([
+		"gmail:b",
+		"gmail:a",
+	]);
+	// a newer message than the one snoozed on brings it back early
+	expect(keys(new Map([["gmail:a", zz("gmail:a", now + day, now - 3 * day)]]))).toContain(
+		"gmail:a",
+	);
+});
+
+test("snooze presets: local 9:00, next Monday is never today", () => {
+	const wed = new Date(2026, 11, 16, 15, 30).getTime(); // a Wednesday
+	const at = (p: Parameters<typeof snoozePreset>[0], from = wed) => new Date(snoozePreset(p, from));
+	expect([at("amanha").getDate(), at("amanha").getHours()]).toEqual([17, 9]);
+	expect(at("3dias").getDate()).toBe(19);
+	expect([at("segunda").getDay(), at("segunda").getDate()]).toEqual([1, 21]);
+	expect(at("2semanas").getDate()).toBe(30);
+	const mon = new Date(2026, 11, 21, 8).getTime();
+	expect(at("segunda", mon).getDate()).toBe(28);
 });

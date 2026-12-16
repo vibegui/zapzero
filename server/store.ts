@@ -2,6 +2,7 @@
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { DATA } from "./env.ts";
+import type { Snooze } from "./inbox.ts";
 import { PROFILE_TOPICS, type Profile } from "./profile.ts";
 
 export const db = new Database(`${DATA}/zap.sqlite`, { create: true });
@@ -822,3 +823,22 @@ export const decidedBetween = (from: number, to: number) =>
 			"select count(*) n from item_decisions where at >= ? and at <= ?",
 		)
 		.get(from, to)?.n ?? 0);
+
+// ---- snooze (inbox.ts snoozeState): zapzero's list only, never WhatsApp, Gmail or deco.chat ---------
+
+/** key "wa:<pk>" like the generated `key` of decisions, or a source item's key. One snooze per item. */
+db.run(
+	"create table if not exists snoozes (key text primary key, until integer, last_in integer, at integer)",
+);
+export const snoozes = () =>
+	new Map(
+		db
+			.query<Snooze, []>("select key, until, last_in, at from snoozes")
+			.all()
+			.map((s) => [s.key, s]),
+	);
+export const snooze = (key: string, until: number, lastIn: number | null) =>
+	db
+		.query("insert or replace into snoozes values (?, ?, ?, ?)")
+		.run(key, until, lastIn, Date.now());
+export const unsnooze = (key: string) => db.query("delete from snoozes where key = ?").run(key);

@@ -79,6 +79,7 @@ export function buildInbox(
 	now = Date.now(),
 	invites: Map<number, PendingInvite> = new Map(),
 	briefs: Map<number, Brief & { last_pk: number }> = new Map(),
+	snoozed: Map<string, Snooze> = new Map(),
 ): Record<CategoryId, Item[]> {
 	const out = Object.fromEntries(CATEGORIES.map((c) => [c.id, [] as Item[]])) as Record<
 		CategoryId,
@@ -115,7 +116,16 @@ export function buildInbox(
 			brief,
 		};
 	};
+	// snoozed chats leave every list (outras too); woken ones go to the top of theirs
+	const asleep = new Set<number>();
+	const woke = new Set<number>();
 	for (const c of chats) {
+		const z = snoozeState(snoozed.get(`wa:${c.pk}`), c.lastInAt, now);
+		if (z === "asleep") {
+			asleep.add(c.pk);
+			continue;
+		}
+		if (z === "woke") woke.add(c.pk);
 		if (c.archived) continue;
 		if (decided.has(`${c.pk}:0`)) continue; // ignored forever
 		if (c.lastPk != null && decided.has(`${c.pk}:${c.lastPk}`)) continue;
@@ -210,7 +220,10 @@ export function buildInbox(
 			put("limpeza", age, why, true);
 		}
 	}
-	const placed = new Set(Object.values(out).flatMap((items) => items.map((i) => i.pk)));
+	const placed = new Set([
+		...asleep,
+		...Object.values(out).flatMap((items) => items.map((i) => i.pk)),
+	]);
 	for (const c of chats)
 		if (!placed.has(c.pk))
 			out.outras.push({
@@ -221,7 +234,9 @@ export function buildInbox(
 				score: c.lastAt ?? 0,
 				reason: c.archived ? "arquivada" : c.lastMine ? "você respondeu" : "",
 			});
-	for (const items of Object.values(out)) items.sort((a, b) => b.score - a.score);
+	const top = (pk: number) => (woke.has(pk) ? 1 : 0);
+	for (const items of Object.values(out))
+		items.sort((a, b) => top(b.pk) - top(a.pk) || b.score - a.score);
 	return out;
 }
 
@@ -415,9 +430,17 @@ export function rankItems(
 	triage: Map<string, { rev: string; urgencia: number; espera: string }>,
 	decided: Map<string, unknown>,
 	now = Date.now(),
+	snoozed: Map<string, Snooze> = new Map(),
 ): RankedItem[] {
+	const z = (i: { key: string; at: number | null }) => snoozeState(snoozed.get(i.key), i.at, now);
 	return list
-		.filter((i) => !i.mine && !decided.has(`${i.key}|${i.rev}`) && !decided.has(`${i.key}|0`))
+		.filter(
+			(i) =>
+				!i.mine &&
+				!decided.has(`${i.key}|${i.rev}`) &&
+				!decided.has(`${i.key}|0`) &&
+				z(i) !== "asleep",
+		)
 		.map((i) => {
 			const t = triage.get(i.key);
 			const fresh = t && t.rev === i.rev ? t : null;
@@ -430,5 +453,44 @@ export function rankItems(
 			const { mine: _, ...rest } = i;
 			return { ...rest, urgencia, reason, score: 2 * (urgencia ?? 1) + Math.min(days, 14) / 7 };
 		})
-		.sort((a, b) => b.score - a.score);
+		.sort((a, b) => +(z(b) === "woke") - +(z(a) === "woke") || b.score - a.score);
+}
+
+// ---- snooze: zapzero's own "remind me later", any source ------------------------------------
+
+/** A snoozed item: key "wa:<pk>" or a source item's key. lastIn = its last incoming message when snoozed. */
+export type Snooze = { key: string; until: number; last_in: number | null; at: number };
+
+/** Panel and MCP presets, in menu order (1–4; 5 is "pick a date"). */
+export const SNOOZE_PRESETS = ["amanha", "3dias", "segunda", "2semanas"] as const;
+export type SnoozePreset = (typeof SNOOZE_PRESETS)[number];
+
+/** n days from now at 9:00 local time. */
+export function snoozeDays(n: number, now = Date.now()) {
+	const d = new Date(now);
+	d.setDate(d.getDate() + n);
+	d.setHours(9, 0, 0, 0);
+	return d.getTime();
+}
+
+/** When a preset comes back: tomorrow 9h, in 3 days 9h, next Monday 9h, in 2 weeks 9h. */
+export function snoozePreset(p: SnoozePreset, now = Date.now()) {
+	if (p === "segunda") return snoozeDays((8 - new Date(now).getDay()) % 7 || 7, now);
+	return snoozeDays({ amanha: 1, "3dias": 3, "2semanas": 14 }[p], now);
+}
+
+/**
+ * asleep = hidden from every list and queue; woke = back, at the top of its list for a day after it woke;
+ * null = not snoozed (or woke over a day ago). A new incoming message after the snooze wakes it early.
+ */
+export function snoozeState(
+	s: Snooze | undefined,
+	lastIn: number | null,
+	now: number,
+): "asleep" | "woke" | null {
+	if (!s) return null;
+	const msg = lastIn != null && lastIn > (s.last_in ?? 0);
+	if (!msg && now < s.until) return "asleep";
+	const wokeAt = msg ? Math.min(lastIn as number, s.until) : s.until;
+	return now - wokeAt < DAY ? "woke" : null;
 }
