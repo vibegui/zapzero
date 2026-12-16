@@ -35,16 +35,60 @@ fn up(port: u16) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
 }
 
-fn token() -> Option<String> {
-    let data = std::env::var("ZAP_DATA").unwrap_or_else(|_| {
+fn data_dir() -> String {
+    std::env::var("ZAP_DATA").unwrap_or_else(|_| {
         format!(
             "{}/Library/Application Support/zap",
             std::env::var("HOME").unwrap_or_default()
         )
-    });
-    std::fs::read_to_string(format!("{data}/token"))
+    })
+}
+
+fn token() -> Option<String> {
+    std::fs::read_to_string(format!("{}/token", data_dir()))
         .ok()
         .map(|t| t.trim().to_string())
+}
+
+/// Where the owner left the window: "x y w h", physical pixels. Absent = first launch.
+fn saved_bounds() -> Option<(i32, i32, u32, u32)> {
+    let s = std::fs::read_to_string(format!("{}/window", data_dir())).ok()?;
+    let v: Vec<i64> = s.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    match v[..] {
+        [x, y, w, h] if w > 0 && h > 0 => Some((x as i32, y as i32, w as u32, h as u32)),
+        _ => None,
+    }
+}
+
+fn save_bounds(w: &tauri::WebviewWindow) {
+    if let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) {
+        let _ = std::fs::write(
+            format!("{}/window", data_dir()),
+            format!("{} {} {} {}", p.x, p.y, s.width, s.height),
+        );
+    }
+}
+
+/// The owner's last place for the window, if it is still on a screen; else the right half of the screen's
+/// visible area (below the menu bar, above the Dock). The app opened beside it takes the left half.
+fn place(w: &tauri::WebviewWindow) {
+    if let Some((x, y, width, height)) = saved_bounds() {
+        if let Ok(Some(_)) = w.monitor_from_point(x as f64 + 40.0, y as f64 + 20.0) {
+            let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+            let _ = w.set_size(tauri::PhysicalSize::new(width, height));
+            return;
+        }
+    }
+    let m = match w.current_monitor() {
+        Ok(Some(m)) => Some(m),
+        _ => w.primary_monitor().ok().flatten(),
+    };
+    if let Some(m) = m {
+        let a = m.work_area();
+        let half = a.size.width / 2;
+        let _ = w.set_position(tauri::PhysicalPosition::new(a.position.x + half as i32, a.position.y));
+        let _ = w.set_size(tauri::PhysicalSize::new(a.size.width - half, a.size.height));
+    }
 }
 
 /// One request to the local server. HTTP/1.0, so the body is never chunked and ends when the socket closes.
@@ -240,14 +284,18 @@ fn main() {
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true);
             let window = builder.build()?;
+            place(&window);
             // closing the window hides it: the menu bar icon keeps counting
             let w = window.clone();
             let h = app.handle().clone();
             window.on_window_event(move |e| match e {
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    save_bounds(&w);
                     let _ = w.hide();
                 }
+                // the owner moved or resized it: that is its place from now on
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => save_bounds(&w),
                 // the owner acted in the panel and went to WhatsApp: the menu drops it now, not in 30 s
                 WindowEvent::Focused(false) => {
                     let h = h.clone();

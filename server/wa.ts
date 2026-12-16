@@ -58,6 +58,31 @@ async function copy(limitMs: number) {
 	}
 }
 
+/**
+ * One chat's archived flag, straight from WhatsApp's database over a mode=ro connection (the same read-only
+ * access the snapshot uses, one row instead of a full copy: ~20 ms instead of seconds). Confirms an archive.
+ */
+export async function isArchived(pk: number): Promise<boolean> {
+	const p = Bun.spawn(
+		[
+			"sqlite3",
+			"-cmd",
+			".timeout 2000",
+			`file:${WA_DIR}/ChatStorage.sqlite?mode=ro`,
+			`select ZARCHIVED from ZWACHATSESSION where Z_PK = ${Math.trunc(pk)}`,
+		],
+		{ stdout: "pipe", stderr: "pipe" },
+	);
+	const timer = setTimeout(() => p.kill(), 5_000);
+	const [out, err] = await Promise.all([
+		new Response(p.stdout).text(),
+		new Response(p.stderr).text(),
+	]);
+	clearTimeout(timer);
+	if ((await p.exited) !== 0) throw new Error(err.trim().slice(0, 200) || "sqlite3 falhou");
+	return out.trim() === "1";
+}
+
 export function snapshotAt(): number | null {
 	try {
 		return statSync(`${DATA}/chat.sqlite`).mtimeMs;

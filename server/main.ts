@@ -26,6 +26,7 @@ import {
 	type PendingInvite,
 } from "./inbox.ts";
 import { handleMcp } from "./mcp.ts";
+import { placeLeft } from "./place.ts";
 import { cohorts, type Who, weekOf } from "./stats.ts";
 import * as store from "./store.ts";
 import * as wa from "./wa.ts";
@@ -176,8 +177,10 @@ app.post("/api/open/:pk", (c) => {
 		await Bun.spawn(
 			chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
 		).exited;
+		const t0 = Date.now();
+		await placeLeft(); // the left half of zapzero's screen, once
 		if (!front || front === "net.whatsapp.WhatsApp") return;
-		await Bun.sleep(BACK_MS);
+		await Bun.sleep(Math.max(0, BACK_MS - (Date.now() - t0)));
 		await Bun.spawn(["open", "-b", front]).exited;
 	}).catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
@@ -274,11 +277,13 @@ app.post("/api/decide", async (c) => {
 				`whatsapp://send?phone=${chat.phone}&text=${encodeURIComponent(text)}`,
 			]);
 			via = "whatsapp";
+			void placeLeft();
 		} else {
 			// no phone number (groups, @lid contacts): copy, and the owner pastes it in the open chat
 			Bun.spawnSync(["pbcopy"], { stdin: Buffer.from(text) });
 			Bun.spawnSync(["open", "-a", "WhatsApp"]);
 			via = "clipboard";
+			void placeLeft();
 		}
 	}
 	// the owner's click is the approval; archive.ts holds the lock (no keystrokes, header must match).
@@ -533,6 +538,7 @@ app.post("/api/ask-email/:pk", async (c) => {
 		Bun.spawnSync(["pbcopy"], { stdin: Buffer.from(p.data.text) });
 		Bun.spawnSync(["open", "-a", "WhatsApp"]);
 	}
+	void placeLeft();
 	return c.json({ via: chat.phone ? "whatsapp" : "clipboard" });
 });
 app.post("/api/emails/find", (c) => {

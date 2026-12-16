@@ -5,13 +5,14 @@ export type ArchiveResult = { ok: true } | { ok: false; why: string };
 
 /**
  * click: "ARCHIVED", "SKIP <why>" or "ERR <why>" (archive.ts). isArchived: a fresh read of WhatsApp.
- * After a click that says ARCHIVED, re-reads up to `tries` times, `wait` ms apart (WhatsApp may write late).
+ * After a click that says ARCHIVED, re-reads up to `tries` times, `wait` ms apart (WhatsApp may write late):
+ * every 300 ms for ~8 s, each read is one row (wa.isArchived).
  * After SKIP/ERR, one read: "already archived?" is a success too.
  */
 export async function confirmArchive(
 	click: () => Promise<string>,
 	isArchived: () => Promise<boolean>,
-	{ tries = 5, wait = 2000, sleep = (ms: number) => Bun.sleep(ms) } = {},
+	{ tries = 27, wait = 300, sleep = (ms: number) => Bun.sleep(ms) } = {},
 ): Promise<ArchiveResult> {
 	let said: string;
 	try {

@@ -6,6 +6,7 @@
 import { statSync } from "node:fs";
 import { type ArchiveResult, confirmArchive, menuShows } from "./confirm.ts";
 import { WA_DIR } from "./env.ts";
+import { placeLeft } from "./place.ts";
 import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
 
@@ -20,8 +21,8 @@ function run(argv) {
 	try {
 		const p = Application("System Events").processes.byName("WhatsApp");
 		const menu = () => p.menuBars[0].menuBarItems.byName(LRM + "Chat").menus[0];
-		for (let i = 0; i < 12; i++) {
-			delay(0.5);
+		for (let i = 0; i < 24; i++) {
+			if (i) delay(0.25);
 			const ok = menu().menuItems.name().some((n) => {
 				// "Block Ana Souza" / "Bloquear Ana Souza": exactly this name or number after the verb
 				const s = String(n || "").replace(LRM, "").trim();
@@ -69,17 +70,26 @@ export function inWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
 	return job;
 }
 
-/** Archive, then trust only WhatsApp's own database: done when a fresh snapshot shows the chat archived. */
-export function archiveConfirmed(
+/** Archive, then trust only WhatsApp's own database: done when its row for the chat says archived. */
+export async function archiveConfirmed(
 	chat: Pick<Chat, "pk" | "name" | "phone">,
 ): Promise<ArchiveResult> {
-	return confirmArchive(
-		() => archiveInWhatsApp(chat),
+	const t0 = Date.now();
+	let clicked = 0;
+	const r = await confirmArchive(
 		async () => {
-			await wa.snapshot();
-			return wa.chats().find((x) => x.pk === chat.pk)?.archived ?? false;
+			const said = await archiveInWhatsApp(chat);
+			clicked = Date.now();
+			return said;
 		},
+		() => wa.isArchived(chat.pk),
 	);
+	const ms = (t: number) => `${((t - t0) / 1000).toFixed(1)}s`;
+	console.log(
+		`archive pk ${chat.pk}: ${r.ok ? "confirmed" : "not confirmed"} in ${ms(Date.now())} (click ${ms(clicked || t0)})`,
+	);
+	if (r.ok) void wa.snapshot().catch(() => {}); // the list catches up in the background
+	return r;
 }
 
 // Reply + archive: archiving at once would reopen the chat over the typed, unsent reply. So wait until the
@@ -129,6 +139,7 @@ export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<s
 		if (!chat.phone) return "SKIP sem número: arquive no WhatsApp";
 		// in front: a link opened in the background doesn't switch WhatsApp's chat
 		await Bun.spawn(["open", `whatsapp://send?phone=${chat.phone}`]).exited;
+		void placeLeft();
 		// async: the server keeps answering while WhatsApp opens the chat (spawnSync froze the panel)
 		const r = Bun.spawn(["osascript", "-l", "JavaScript", "-e", JXA, chat.name, chat.phone], {
 			stdout: "pipe",
