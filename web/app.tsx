@@ -9,12 +9,13 @@ import {
 	ChartLine,
 	Check,
 	CheckCheck,
+	ChevronsUpDown,
 	Clock3,
 	ExternalLink,
 	Flame,
 	Hourglass,
 	Loader2,
-	MessageCircleReply,
+	MessageCircle,
 	Newspaper,
 	Plug,
 	RefreshCw,
@@ -60,8 +61,8 @@ const ICONS: Record<CategoryId, typeof Flame> = {
 	outras: Archive, // not in the menu: only search reaches it
 };
 
-// WhatsApp opens only on the owner's click (a row, a search hit, Abrir), O, or an agent's show: never on
-// J/K, focus, reload or the next chat after an archive
+// WhatsApp opens only on the owner's click (a row, a search hit, Abrir), O, an agent's show, or the next chat
+// after an archive the owner confirmed (archiving is their action: the review goes on). Never on J/K, focus, reload
 let openedAt = 0;
 const open = (pk: number, bg = false) => {
 	openedAt = Date.now();
@@ -142,6 +143,7 @@ export function Shell() {
 					>
 						<SlidersHorizontal className="size-4" /> {t("Filtros")}
 					</button>
+					<SourceSwitch compact />
 					{/* the two main screens, always one tap away */}
 					<nav className="ml-auto flex rounded-lg bg-sunken p-0.5 text-sm">
 						{(
@@ -175,6 +177,116 @@ export function Shell() {
 	);
 }
 
+// ---- source: which inbox the panel drives ---------------------------------------------------
+
+/**
+ * The inboxes zapzero can drive. Gmail and Superhuman read the same mail and differ in the app that opens
+ * the thread. Only WhatsApp is live; the others show what is coming, disabled, until their source ships.
+ */
+const SOURCES = [
+	{ id: "gmail", name: "Gmail (browser)", ready: false },
+	{ id: "superhuman", name: "Superhuman", ready: false },
+	{ id: "deco", name: "deco.chat", ready: false },
+	{ id: "wa", name: "WhatsApp", ready: true },
+] as const;
+
+/** Always visible: the inbox the panel drives now, and that it can switch. compact = the narrow top bar. */
+function SourceSwitch({ compact = false }: { compact?: boolean }) {
+	const [openMenu, setOpenMenu] = useState(false);
+	const cur = SOURCES.find((x) => x.id === "wa")!;
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: focus leaving the switch (button or menu) closes the menu
+		<div
+			className={clsx("relative", !compact && "flex-1 min-w-0")}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpenMenu(false);
+			}}
+		>
+			<button
+				type="button"
+				aria-haspopup="menu"
+				aria-expanded={openMenu}
+				aria-label={`${t("controlando o WhatsApp")}: ${t("trocar")}`}
+				onClick={() => setOpenMenu((v) => !v)}
+				className={clsx(
+					"group flex w-full items-center text-left transition-colors",
+					compact
+						? "gap-1.5 rounded-lg px-2 py-1 hover:bg-sunken"
+						: "gap-3 rounded-xl p-2 hover:bg-panel",
+					openMenu && !compact && "bg-panel shadow-sm",
+				)}
+			>
+				<span
+					className={clsx(
+						"grid shrink-0 place-items-center bg-accent text-accent-ink",
+						compact ? "size-6 rounded-md" : "size-10 rounded-xl",
+					)}
+				>
+					<MessageCircle className={compact ? "size-3.5" : "size-5"} />
+				</span>
+				<span className={clsx("min-w-0 leading-tight", !compact && "flex-1")}>
+					{!compact && (
+						<span className="block text-[11px] font-medium tracking-wide text-faint">
+							zapzero · {t("controlando")}
+						</span>
+					)}
+					<span
+						className={clsx(
+							"truncate font-semibold tracking-tight text-ink",
+							// narrow bar: the name only when the Conversas | Pendências switch still fits
+							compact ? "hidden text-sm min-[520px]:block" : "block text-[17px]",
+						)}
+					>
+						{cur.name}
+					</span>
+				</span>
+				<ChevronsUpDown
+					className={clsx(
+						"shrink-0 text-faint group-hover:text-ink",
+						compact ? "size-3.5" : "size-4",
+					)}
+				/>
+			</button>
+			{openMenu && (
+				<div
+					role="menu"
+					className="absolute top-full left-0 z-50 mt-1.5 w-60 rounded-xl border border-line bg-panel p-1.5 shadow-lg"
+				>
+					<div className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium text-faint">
+						{t("Qual caixa o zapzero controla")}
+					</div>
+					{SOURCES.map((x) => (
+						<button
+							key={x.id}
+							type="button"
+							role="menuitemradio"
+							aria-checked={x.id === cur.id}
+							disabled={!x.ready}
+							onClick={() => setOpenMenu(false)}
+							className={clsx(
+								"flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm",
+								x.id === cur.id ? "bg-accent-soft text-ink" : "enabled:hover:bg-sunken",
+								"disabled:text-faint",
+							)}
+						>
+							<span className="flex-1 truncate">{x.name}</span>
+							{x.id === cur.id ? (
+								<Check className="size-4 text-accent" />
+							) : (
+								!x.ready && (
+									<span className="rounded-full bg-sunken px-2 py-0.5 text-[10px]">
+										{t("em breve")}
+									</span>
+								)
+							)}
+						</button>
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+
 function Blank({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<div className="grid h-full place-items-center p-6 text-center">
@@ -204,12 +316,9 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 		>
 			<div
 				data-tauri-drag-region
-				className="flex items-center gap-2 px-5 pt-5 pb-4 in-[.app]:pt-11"
+				className="flex items-center gap-1 px-2 pt-3 pb-2 in-[.app]:pt-10"
 			>
-				<div className="grid size-7 place-items-center rounded-lg bg-accent text-accent-ink">
-					<MessageCircleReply className="size-4" />
-				</div>
-				<div className="flex-1 font-semibold tracking-tight">zapzero</div>
+				<SourceSwitch />
 				{open && (
 					<button
 						type="button"
@@ -240,7 +349,8 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<Scale className="size-4" />
-					<span className="flex-1 truncate">{t("Decisões pendentes")}</span>
+					{/* wraps instead of cutting: "Decisões pendentes" next to a 3-digit count must read whole */}
+					<span className="min-w-0 flex-1 leading-snug">{t("Decisões pendentes")}</span>
 					<span className="text-xs tabular-nums text-faint">
 						{inbox ? viewItems(inbox, { kind: "dec" }).items.length || "" : ""}
 					</span>
@@ -668,8 +778,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		const n = items[Math.min(items.length - 1, Math.max(0, idx + d))];
 		if (n) select(n.pk);
 	};
-	/** drop a chat from the list and, when it was the open one, go to the next */
-	const leave = (p: number) => {
+	/** drop a chat from the list and, when it was the open one, go to the next. advance: also show it in WhatsApp */
+	const leave = (p: number, advance = false) => {
 		const list = now.current.items;
 		const i = list.findIndex((x) => x.pk === p);
 		const next = list[i + 1] ?? list[i - 1];
@@ -686,8 +796,15 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 					})),
 				},
 		);
+		if (p !== now.current.pk) return;
+		// after an archive: the next chat, in the panel and in WhatsApp (behind the panel, which keeps the keys)
+		if (advance) {
+			select(next?.pk);
+			if (next) open(next.pk, true);
+			return;
+		}
 		// narrow: back to the list; wide: on to the next one
-		if (p === now.current.pk) select(narrow ? undefined : next?.pk);
+		select(narrow ? undefined : next?.pk);
 	};
 
 	const decide = useMutation({
@@ -703,7 +820,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 			const name = ctx?.name ?? "";
 			if (b.kind === "archive") {
 				setArchOf(b.pk, null);
-				leave(b.pk);
+				leave(b.pk, true);
 				setToast({
 					text: tf("{name}: arquivada no WhatsApp (conferido)", { name }),
 					pk: b.pk,

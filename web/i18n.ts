@@ -32,6 +32,11 @@ export function tReason(r: string) {
 }
 
 const EN: Record<string, string> = {
+	"controlando o WhatsApp": "driving WhatsApp",
+	controlando: "driving",
+	trocar: "switch",
+	"Qual caixa o zapzero controla": "Which inbox zapzero drives",
+	"em breve": "soon",
 	// server: categories (server/inbox.ts CATEGORIES)
 	"Importante ou urgente": "Important or urgent",
 	"Essa semana": "This week",
