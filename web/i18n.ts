@@ -320,6 +320,23 @@ const EN: Record<string, string> = {
 	recebidas: "received",
 	enviadas: "sent",
 	"(aberta)": "(open)",
+	aberta: "open",
+	"= sem. passada": "= last week",
+	"vs. semana passada": "vs. last week",
+	"vs. a janela de 4 semanas que fechou uma semana antes":
+		"vs. the 4-week window that closed one week earlier",
+	"Desempenho: abrir": "Performance: open",
+	"Você responde contatos {x}× mais rápido que desconhecidos":
+		"You answer contacts {x}× faster than unknown numbers",
+	"Você responde desconhecidos {x}× mais rápido que contatos":
+		"You answer unknown numbers {x}× faster than contacts",
+	"Contatos em 24 h: {n} pts vs. as 4 semanas anteriores":
+		"Contacts within 24 h: {n} pts vs. the 4 weeks before",
+	"Melhor semana: {d}, {p}% dos contatos respondidos em 24 h":
+		"Best week: {d}, {p}% of contacts answered within 24 h",
+	"Grupos: {p}% respondidos em 24 h": "Groups: {p}% answered within 24 h",
+	"Agente Skydive": "Skydive agent",
+	"instruções em": "instructions at",
 	"semana de {d}": "week of {d}",
 	// review flow (web/app.tsx Review)
 	"Decisões pendentes": "Pending decisions",

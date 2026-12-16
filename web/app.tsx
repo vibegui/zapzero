@@ -61,6 +61,7 @@ import {
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 import { MissedBlock } from "./missed.tsx";
 import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
+import { PerfStrip, usePerfHeadline } from "./stats.tsx";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
 	urgente: Flame,
@@ -209,6 +210,8 @@ export function Shell() {
 				{/* above every list: a meeting the owner confirmed with no calendar event is the one thing not to miss */}
 				{/* list screens (list + review pane) span the whole width, and so does the block there */}
 				<MissedBlock wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />
+				{/* reply performance, always in sight; Desempenho itself shows it bigger */}
+				{path !== "/desempenho" && <PerfStrip wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />}
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
@@ -381,6 +384,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 				)}
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
+				<PerfLink />
 				<Search inbox={inbox} />
 				{(inbox?.semEvento.length ?? 0) > 0 && (
 					<Link
@@ -467,18 +471,10 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					<BookUser className="size-4" />
 					<span className="flex-1 whitespace-nowrap">{t("Contatos")}</span>
 				</Link>
-				<Areas inbox={inbox} />
-				<Link
-					to="/desempenho"
-					className="mt-3 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<ChartLine className="size-4" />
-					<span>{t("Desempenho")}</span>
-				</Link>
+				<Areas inbox={inbox} part="tags" />
 				<Link
 					to="/sessao"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					className="mt-3 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
 					<Timer className="size-4" />
@@ -503,6 +499,8 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 						<span className="size-2 rounded-full bg-accent" />
 					)}
 				</Link>
+				{/* below the navigation: suggestion cards never push it down */}
+				<Areas inbox={inbox} part="suggestions" />
 			</div>
 			<SkydiveNotice />
 			<div className="space-y-2 border-t border-line px-5 py-4 text-xs text-faint">
@@ -538,6 +536,23 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 	);
 }
 
+/** First in the menu: Desempenho with its headline number (contacts answered within 24 h). */
+function PerfLink() {
+	const v = usePerfHeadline();
+	return (
+		<Link
+			to="/desempenho"
+			title={t("contatos respondidos em 24 h")}
+			className="mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+			activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+		>
+			<ChartLine className="size-4" />
+			<span className="flex-1 whitespace-nowrap">{t("Desempenho")}</span>
+			{v && <span className="display text-[17px] leading-none text-accent tabular-nums">{v}</span>}
+		</Link>
+	);
+}
+
 /** "Para o agente Skydive": plain text an agent reads off the screen (OCR or accessibility). Paths, never the token. */
 function SkydiveNotice() {
 	const [done, setDone] = useState(false);
@@ -547,18 +562,21 @@ function SkydiveNotice() {
 		staleTime: Number.POSITIVE_INFINITY,
 	}).data;
 	if (!n) return null;
+	// closed: two plain lines an agent reads off the screen; open: the whole notice
 	return (
-		<details
-			open
-			className="group border-t border-line px-4 py-3 text-[11px] leading-snug text-muted"
-		>
-			<summary className="display flex cursor-pointer list-none items-center gap-1.5 text-[13px] text-ink">
-				<Bot className="size-3.5 text-accent" />
-				<span className="flex-1">{n.title}</span>
-				<ChevronDown className="size-3.5 text-faint group-open:rotate-180" />
+		<details className="group border-t border-line px-4 py-2.5 text-[11px] leading-snug text-muted">
+			<summary className="flex cursor-pointer list-none items-start gap-1.5 select-text">
+				<Bot className="mt-px size-3.5 shrink-0 text-accent" />
+				<span className="flex-1 [overflow-wrap:anywhere]">
+					<span className="text-ink">{t("Agente Skydive")}:</span> {n.url}
+					<span className="group-open:hidden">
+						{" · "}
+						{t("instruções em")} /skydive.txt
+					</span>
+				</span>
+				<ChevronDown className="mt-px size-3.5 shrink-0 text-faint group-open:rotate-180" />
 			</summary>
 			<div className="mt-2 space-y-1.5 select-text">
-				<p className="font-mono text-ink">{n.url}</p>
 				<p className="[overflow-wrap:anywhere]">{n.auth}</p>
 				<pre className="overflow-x-auto rounded-md bg-panel px-2 py-1.5 font-mono text-[10px] text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">
 					{n.config}
@@ -696,7 +714,7 @@ function Search({ inbox }: { inbox?: Inbox }) {
 	);
 }
 
-function Areas({ inbox }: { inbox?: Inbox }) {
+function Areas({ inbox, part }: { inbox?: Inbox; part: "tags" | "suggestions" }) {
 	const qc = useQueryClient();
 	const after = { onSuccess: () => qc.invalidateQueries({ queryKey: ["inbox"] }) };
 	const act = useMutation({
@@ -710,22 +728,27 @@ function Areas({ inbox }: { inbox?: Inbox }) {
 		if (AREA_SOURCES.includes(c.id))
 			for (const i of c.items) if (i.area) counts.set(i.area, (counts.get(i.area) ?? 0) + 1);
 	const areas = inbox.areas.filter((a) => counts.get(a.id));
+	if (part === "tags")
+		return (
+			<>
+				<div className="kicker mt-5 mb-1.5 px-3 text-faint">{t("Tags")}</div>
+				{areas.map((a) => (
+					<Link
+						key={a.id}
+						to="/a/$area"
+						params={{ area: a.id }}
+						className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-panel hover:text-ink"
+						activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+					>
+						<Tag className="tag-dot size-3.5" style={tagStyle(inbox.areas, a.id)} />
+						<span className="flex-1 truncate">{t(a.label)}</span>
+						<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
+					</Link>
+				))}
+			</>
+		);
 	return (
 		<>
-			<div className="kicker mt-5 mb-1.5 px-3 text-faint">{t("Tags")}</div>
-			{areas.map((a) => (
-				<Link
-					key={a.id}
-					to="/a/$area"
-					params={{ area: a.id }}
-					className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<Tag className="tag-dot size-3.5" style={tagStyle(inbox.areas, a.id)} />
-					<span className="flex-1 truncate">{t(a.label)}</span>
-					<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
-				</Link>
-			))}
 			<div className="kicker mt-4 mb-1.5 flex items-center justify-between px-3 text-faint">
 				<span>{t("Sugestões")}</span>
 				<button

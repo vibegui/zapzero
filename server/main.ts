@@ -826,7 +826,7 @@ app.get("/api/decisions", (c) => {
 	);
 });
 
-let statsCache: { at: number | null; data: ReturnType<typeof stats> } | null = null;
+let statsCache: { at: number | null; t: number; data: ReturnType<typeof stats> } | null = null;
 /** Answer performance over the last 13 weeks, plus what was done through zapzero. Cached per snapshot. */
 function stats() {
 	const who = new Map<number, Who>(
@@ -859,8 +859,13 @@ function stats() {
 	};
 }
 const cachedStats = () => {
+	// ~0.4 s per run (91 days of messages); a search can take a snapshot every 30 s, so recompute at most every 10 min
 	const at = wa.snapshotAt();
-	if (statsCache?.at !== at) statsCache = { at, data: stats() };
+	if (
+		!statsCache ||
+		(statsCache.at !== at && (statsCache.at == null || Date.now() - statsCache.t > 10 * 60_000))
+	)
+		statsCache = { at, t: Date.now(), data: stats() };
 	return statsCache.data;
 };
 app.get("/api/stats", (c) => c.json(cachedStats()));

@@ -1,15 +1,21 @@
 // Desempenho: how fast and how often the owner answers, week by week. Same numbers as `bun server/main.ts stats`.
+// The screen, the strip above every other screen and the sidebar entry read one query and one set of numbers (perf.ts).
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import type { Week, Who } from "../server/stats.ts";
+import { Link } from "@tanstack/react-router";
+import { clsx } from "clsx";
+import { ChevronRight } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { Who } from "../server/stats.ts";
 import { api, type Stats } from "./api.ts";
 import { COLUMN } from "./app.tsx";
 import { lang, locale, t, tf } from "./i18n.ts";
+import { type Insight, insights, type Perf, perf } from "./perf.ts";
 
+/** brand palette, validated for color blindness (styles.css --c1..--c3): contacts lime/forest, unknown caju, groups jacarandá */
 const SERIES: { who: Who; label: string; color: string }[] = [
-	{ who: "conhecido", label: "Contatos salvos", color: "var(--s1)" },
-	{ who: "desconhecido", label: "Desconhecidos", color: "var(--s2)" },
-	{ who: "grupo", label: "Grupos", color: "var(--s3)" },
+	{ who: "conhecido", label: "Contatos salvos", color: "var(--c1)" },
+	{ who: "desconhecido", label: "Desconhecidos", color: "var(--c2)" },
+	{ who: "grupo", label: "Grupos", color: "var(--c3)" },
 ];
 const fmt = (n: number) => Math.round(n).toLocaleString(locale());
 const dm = (w: string) =>
@@ -22,93 +28,251 @@ const hours = (h: number | null) =>
 			: h < 1
 				? `${Math.max(1, Math.round(h * 60))} min`
 				: h < 48
-					? `${h.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
+					? `${h.toLocaleString(locale(), { minimumFractionDigits: Number.isInteger(h) ? 0 : 1, maximumFractionDigits: 1 })} h`
 					: `${Math.round(h / 24)} d`;
 const pct = (num: number, den: number) => (den ? (100 * num) / den : null);
+const pctS = (v: number | null) => (v == null ? "—" : `${Math.round(v)}%`);
+
+/** /api/stats is cached on the server per snapshot (at most every 10 min); the panel asks as often */
+export const useStats = () =>
+	useQuery({
+		queryKey: ["stats"],
+		queryFn: api.stats,
+		staleTime: 10 * 60_000,
+		refetchInterval: 10 * 60_000,
+	});
+
+/** the sidebar's inline number: contacts answered within 24 h */
+export function usePerfHeadline() {
+	const s = useStats().data;
+	return s ? pctS(perf(s).r24.v) : "";
+}
+
+// ---- the four KPIs, as the strip and the screen show them ----------------------------------------
+
+type Kpi = {
+	key: string;
+	v: string;
+	label: string;
+	/** "+3 pts", null = no previous week to compare with */
+	delta: { text: string; good: boolean | null } | null;
+	/** caju: something is waiting on the owner */
+	hot: boolean;
+	note: string;
+	spark?: (number | null)[];
+};
+
+function kpis(p: Perf): Kpi[] {
+	const d = (
+		now: number | null,
+		prev: number | null,
+		f: (x: number) => string,
+		upIsGood: boolean,
+	) => {
+		if (now == null || prev == null) return null;
+		const x = now - prev;
+		if (f(Math.abs(x)) === f(0)) return { text: "=", good: null };
+		return { text: `${x > 0 ? "+" : "−"}${f(Math.abs(x))}`, good: x > 0 === upIsGood };
+	};
+	return [
+		{
+			key: "r24",
+			v: pctS(p.r24.v),
+			label: t("contatos respondidos em 24 h"),
+			delta: d(p.r24.v, p.r24.prev, (x) => `${Math.round(x)} pts`, true),
+			hot: false,
+			note: t("4 semanas fechadas"),
+			spark: p.r24.spark,
+		},
+		{
+			key: "med",
+			v: hours(p.med.v),
+			label: t("tempo típico de resposta"),
+			delta: d(p.med.v, p.med.prev, hours, false),
+			hot: false,
+			note: tf("mediana, contatos · esta semana {h}", { h: hours(p.med.week) }),
+			spark: p.med.spark,
+		},
+		{
+			key: "leak",
+			v: fmt(p.leak.v),
+			label: t("ficaram sem resposta"),
+			delta: d(p.leak.v, p.leak.prev, fmt, false),
+			hot: p.leak.v > 0,
+			note: t("contatos e desconhecidos, 4 semanas"),
+			spark: p.leak.spark,
+		},
+		{
+			key: "unread",
+			v: fmt(p.unread.v),
+			label: t("não lidas em conversas"),
+			delta: null,
+			hot: p.unread.v > 0,
+			note: tf("{g} em grupos · {u} resolvidas no zapzero esta semana", {
+				g: fmt(p.unread.groups),
+				u: p.used,
+			}),
+		},
+	];
+}
+
+function Delta({ d, dark }: { d: Kpi["delta"]; dark?: boolean }) {
+	if (!d) return null;
+	return (
+		<span
+			title={t("vs. a janela de 4 semanas que fechou uma semana antes")}
+			className={clsx(
+				"inline-flex items-center rounded-full px-1.5 py-px text-[11px] font-semibold whitespace-nowrap tabular-nums",
+				d.good == null
+					? dark
+						? "bg-cream/10 text-cream/70"
+						: "bg-sunken text-faint"
+					: d.good
+						? "bg-lime/90 text-forest"
+						: "bg-caju text-white",
+			)}
+		>
+			{d.text}
+		</span>
+	);
+}
+
+/**
+ * Always on top of the main area except on Desempenho: the four numbers, the forest card of zapzero.dev.
+ * One row; a narrow window gets 2×2 (container query, the sidebar takes part of the viewport).
+ */
+export function PerfStrip({ wide }: { wide: boolean }) {
+	const s = useStats().data;
+	if (!s) return null;
+	const p = perf(s);
+	if (!p.weeks.length) return null;
+	return (
+		<div className={clsx("@container shrink-0 pt-3", wide ? "px-5" : COLUMN)}>
+			<Link
+				to="/desempenho"
+				aria-label={t("Desempenho: abrir")}
+				className="perf-card group grid grid-cols-[1fr_1fr_auto] items-start gap-x-4 gap-y-2.5 rounded-2xl px-4 py-3 @xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] @xl:gap-x-5 @xl:px-5"
+			>
+				{kpis(p).map((k, i) => (
+					<div
+						key={k.key}
+						className={clsx(
+							"min-w-0",
+							// 2×2: the chevron spans both rows in the third column
+							i === 1 && "col-start-2",
+							i === 2 && "col-start-1 @xl:col-start-auto",
+						)}
+					>
+						<div className="flex items-center gap-2">
+							<span
+								className={clsx(
+									"display text-[34px] leading-none whitespace-nowrap tabular-nums @xl:text-[38px]",
+									k.hot ? "text-caju" : "text-lime",
+								)}
+							>
+								{k.v}
+							</span>
+							<Delta d={k.delta} dark />
+						</div>
+						<div
+							className="mt-1 line-clamp-2 text-[12px] leading-tight text-cream/75"
+							title={k.note}
+						>
+							{k.label}
+						</div>
+					</div>
+				))}
+				<ChevronRight className="row-span-2 row-start-1 col-start-3 size-5 self-center text-cream/50 transition group-hover:translate-x-0.5 group-hover:text-lime @xl:row-span-1 @xl:col-start-5" />
+			</Link>
+		</div>
+	);
+}
+
+// ---- the screen --------------------------------------------------------------------------------
 
 export function StatsScreen() {
-	const q = useQuery({ queryKey: ["stats"], queryFn: api.stats, staleTime: 60_000 });
+	const q = useStats();
 	if (!q.data)
 		return <div className="p-6 text-sm text-faint">{q.error ? String(q.error) : t("lendo…")}</div>;
 	return <Body s={q.data} />;
 }
 
-function Body({ s }: { s: Stats }) {
-	// 13 whole weeks: the oldest one in the 91-day window starts mid-week
-	const weeks = [...new Set(Object.values(s.weeks).flatMap((l) => l.map((w) => w.week)))]
-		.sort()
-		.slice(-13);
-	const at = (who: Who, week: string): Week | undefined =>
-		s.weeks[who].find((w) => w.week === week);
-	const current = weeks.at(-1)!;
-	const closed = weeks.slice(-5, -1); // last 4 complete weeks
-	const before = weeks.slice(-9, -5);
-	const sum = (who: Who, ws: string[], f: (w: Week) => number) =>
-		ws.reduce((t, w) => t + (at(who, w) ? f(at(who, w)!) : 0), 0);
-	const rate = (who: Who, ws: string[]) =>
-		pct(
-			sum(who, ws, (w) => w.resp24h),
-			sum(who, ws, (w) => w.cobrancas),
-		);
-	const r24 = rate("conhecido", closed);
-	const r24b = rate("conhecido", before);
-	const meds = closed
-		.map((w) => at("conhecido", w)?.medianaH)
-		.filter((x): x is number => x != null);
-	const medNow = at("conhecido", current)?.medianaH ?? null;
-	const leak =
-		sum("conhecido", closed, (w) => w.semResposta) +
-		sum("desconhecido", closed, (w) => w.semResposta);
-	const used = Object.values(s.usage[current] ?? {}).reduce((t, n) => t + (n ?? 0), 0);
+function insightText(i: Insight) {
+	const x1 = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+	if (i.k === "faster")
+		return i.who === "conhecido"
+			? tf("Você responde contatos {x}× mais rápido que desconhecidos", { x: x1(i.x) })
+			: tf("Você responde desconhecidos {x}× mais rápido que contatos", { x: x1(i.x) });
+	if (i.k === "trend")
+		return tf("Contatos em 24 h: {n} pts vs. as 4 semanas anteriores", {
+			n: `${i.pts > 0 ? "+" : "−"}${Math.abs(i.pts)}`,
+		});
+	if (i.k === "best")
+		return tf("Melhor semana: {d}, {p}% dos contatos respondidos em 24 h", {
+			d: dm(i.week),
+			p: Math.round(i.p),
+		});
+	return tf("Grupos: {p}% respondidos em 24 h", { p: Math.round(i.p) });
+}
 
-	const usageWeeks = weeks;
+function Body({ s }: { s: Stats }) {
+	const p = perf(s);
+	const { weeks, current, at } = p;
 	const series = SERIES.map((x) => ({ ...x, label: t(x.label) }));
+	const ins = insights(p);
 	return (
-		<section className={`${COLUMN} overflow-y-auto py-6`}>
-			<h1 className="text-[34px]">{t("Desempenho")}</h1>
-			<p className="mt-1 mb-5 text-sm text-muted">
+		<section className="mx-auto w-full min-w-0 max-w-5xl overflow-y-auto px-6 py-6">
+			<h1 className="text-[40px]">{t("Desempenho")}</h1>
+			<p className="mt-1 mb-5 max-w-3xl text-sm text-muted">
 				{t(
 					'Últimas 13 semanas, pela semana em que alguém puxou conversa com você. Conta como "puxou" a mensagem que chega depois da sua e depois de 1 h de silêncio, pra que um papo ao vivo não vire dezenas de cobranças.',
 				)}
 			</p>
 
-			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-				<Tile
-					v={r24 == null ? "—" : `${Math.round(r24)}%`}
-					l={t("contatos respondidos em 24 h")}
-					n={
-						r24 != null && r24b != null
-							? tf("{n} pts vs. 4 semanas antes", {
-									n: `${r24 >= r24b ? "+" : ""}${Math.round(r24 - r24b)}`,
-								})
-							: t("4 semanas fechadas")
-					}
-				/>
-				<Tile
-					v={hours(meds.length ? meds.sort((a, b) => a - b)[meds.length >> 1]! : null)}
-					l={t("tempo típico de resposta")}
-					n={tf("mediana, contatos · esta semana {h}", { h: hours(medNow) })}
-				/>
-				<Tile
-					v={fmt(leak)}
-					l={t("ficaram sem resposta")}
-					n={t("contatos e desconhecidos, 4 semanas")}
-				/>
-				<Tile
-					v={fmt(s.unread.conhecido + s.unread.desconhecido)}
-					l={t("não lidas em conversas")}
-					n={tf("{g} em grupos · {u} resolvidas no zapzero esta semana", {
-						g: fmt(s.unread.grupo),
-						u: used,
-					})}
-				/>
+			<div className="perf-card @container rounded-[28px] p-5 @2xl:p-8">
+				<div className="grid grid-cols-1 gap-6 @md:grid-cols-2 @4xl:grid-cols-4">
+					{kpis(p).map((k) => (
+						<div key={k.key} className="min-w-0">
+							<div className="kicker text-cream/60">{k.label}</div>
+							<div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-1">
+								<span
+									className={clsx(
+										"display text-[64px] leading-[0.85] whitespace-nowrap tabular-nums @2xl:text-[76px]",
+										k.hot ? "text-caju" : "text-lime",
+									)}
+								>
+									{k.v}
+								</span>
+								<span className="mb-1">
+									<Delta d={k.delta} dark />
+								</span>
+							</div>
+							<div className="mt-2 text-[12px] text-cream/60">
+								{k.note}
+								{k.delta && ` · ${t("vs. semana passada")}`}
+							</div>
+							{k.spark && <Spark values={k.spark} hot={k.hot} />}
+						</div>
+					))}
+				</div>
+				{ins.length > 0 && (
+					<ul className="mt-6 grid gap-x-6 gap-y-2 border-t border-cream/15 pt-5 text-[15px] text-cream @2xl:grid-cols-2">
+						{ins.map((i) => (
+							<li key={i.k} className="flex items-baseline gap-2.5">
+								<span className="size-2 shrink-0 translate-y-[-1px] rounded-full bg-lime" />
+								{insightText(i)}
+							</li>
+						))}
+					</ul>
+				)}
 			</div>
 
-			<div className="mt-4 grid gap-4 lg:grid-cols-2">
+			<div className="mt-5 space-y-5">
 				<Card title={t("Respondido em 24 h")} sub={t("% das vezes em que alguém puxou conversa")}>
 					<Chart
 						weeks={weeks}
 						kind="line"
+						area
 						max={100}
 						yfmt={(v) => `${Math.round(v)}%`}
 						series={series.map((x) => ({
@@ -117,6 +281,21 @@ function Body({ s }: { s: Stats }) {
 								const k = at(x.who, w);
 								return k ? pct(k.resp24h, k.cobrancas) : null;
 							}),
+						}))}
+					/>
+				</Card>
+				<Card
+					title={t("Tempo típico de resposta")}
+					sub={t("Mediana em horas, quando você respondeu")}
+				>
+					<Chart
+						weeks={weeks}
+						kind="line"
+						yfmt={(v) => hours(v)}
+						log={[1 / 6, 1, 4, 24, 72, 168, 720]}
+						series={series.map((x) => ({
+							...x,
+							values: weeks.map((w) => at(x.who, w)?.medianaH ?? null),
 						}))}
 					/>
 				</Card>
@@ -133,20 +312,6 @@ function Body({ s }: { s: Stats }) {
 						}))}
 					/>
 				</Card>
-				<Card
-					title={t("Tempo típico de resposta")}
-					sub={t("Mediana em horas, quando você respondeu")}
-				>
-					<Chart
-						weeks={weeks}
-						kind="line"
-						yfmt={(v) => hours(v)}
-						series={series.map((x) => ({
-							...x,
-							values: weeks.map((w) => at(x.who, w)?.medianaH ?? null),
-						}))}
-					/>
-				</Card>
 				<Card title={t("Volume")} sub={t("Vezes em que alguém puxou conversa, por semana")}>
 					<Chart
 						weeks={weeks}
@@ -157,95 +322,120 @@ function Body({ s }: { s: Stats }) {
 						}))}
 					/>
 				</Card>
-			</div>
 
-			<Card
-				title={t("Semana a semana")}
-				sub={t("Contatos salvos · a semana atual ainda está aberta")}
-				className="mt-4"
-			>
-				<div className="overflow-x-auto">
-					<table className="w-full text-[12px] tabular-nums">
-						<thead className="text-faint">
-							<tr className="border-b border-line">
-								{[
-									"semana",
-									"puxaram",
-									"em 24 h",
-									"em 7 dias",
-									"sem resposta",
-									"típico",
-									"recebidas",
-									"enviadas",
-									"zapzero",
-								].map((h, i) => (
-									<th
-										key={h}
-										className={
-											i ? "px-2 py-1.5 text-right font-medium" : "py-1.5 text-left font-medium"
-										}
-									>
-										{t(h)}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{[...usageWeeks].reverse().map((w) => {
-								const k = at("conhecido", w);
-								const z = Object.values(s.usage[w] ?? {}).reduce((t, n) => t + (n ?? 0), 0);
-								const p = (n?: number) =>
-									k?.cobrancas && n != null ? `${Math.round((100 * n) / k.cobrancas)}%` : "—";
-								return (
-									<tr key={w} className="border-b border-line/60 text-muted">
-										<td className="py-1.5 text-ink">
-											{dm(w)}
-											{w === current && <span className="ml-1 text-faint">{t("(aberta)")}</span>}
-										</td>
-										<td className="px-2 text-right">{fmt(k?.cobrancas ?? 0)}</td>
-										<td className="px-2 text-right">{p(k?.resp24h)}</td>
-										<td className="px-2 text-right">{p(k?.resp7d)}</td>
-										<td className="px-2 text-right">{fmt(k?.semResposta ?? 0)}</td>
-										<td className="px-2 text-right">{hours(k?.medianaH ?? null)}</td>
-										<td className="px-2 text-right">{fmt(k?.recebidas ?? 0)}</td>
-										<td className="px-2 text-right">{fmt(k?.enviadas ?? 0)}</td>
-										<td className="px-2 text-right">{z || "·"}</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-				</div>
-			</Card>
+				<Card
+					title={t("Semana a semana")}
+					sub={t("Contatos salvos · a semana atual ainda está aberta")}
+				>
+					<div className="overflow-x-auto">
+						<table className="w-full text-[13px] tabular-nums">
+							<thead className="text-faint">
+								<tr className="border-b border-line">
+									{[
+										"semana",
+										"puxaram",
+										"em 24 h",
+										"em 7 dias",
+										"sem resposta",
+										"típico",
+										"recebidas",
+										"enviadas",
+										"zapzero",
+									].map((h, i) => (
+										<th
+											key={h}
+											className={
+												i ? "px-2 py-1.5 text-right font-medium" : "py-1.5 text-left font-medium"
+											}
+										>
+											{t(h)}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{[...weeks].reverse().map((w) => {
+									const k = at("conhecido", w);
+									const z = Object.values(s.usage[w] ?? {}).reduce((t, n) => t + (n ?? 0), 0);
+									const p = (n?: number) =>
+										k?.cobrancas && n != null ? `${Math.round((100 * n) / k.cobrancas)}%` : "—";
+									return (
+										<tr key={w} className="border-b border-line/60 text-muted">
+											<td className="py-1.5 text-ink">
+												{dm(w)}
+												{w === current && <span className="ml-1 text-faint">{t("(aberta)")}</span>}
+											</td>
+											<td className="px-2 text-right">{fmt(k?.cobrancas ?? 0)}</td>
+											<td className="px-2 text-right">{p(k?.resp24h)}</td>
+											<td className="px-2 text-right">{p(k?.resp7d)}</td>
+											<td className="px-2 text-right">{fmt(k?.semResposta ?? 0)}</td>
+											<td className="px-2 text-right">{hours(k?.medianaH ?? null)}</td>
+											<td className="px-2 text-right">{fmt(k?.recebidas ?? 0)}</td>
+											<td className="px-2 text-right">{fmt(k?.enviadas ?? 0)}</td>
+											<td className="px-2 text-right">{z || "·"}</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+					</div>
+				</Card>
+			</div>
 		</section>
 	);
 }
 
-function Tile({ v, l, n }: { v: string; l: string; n: string }) {
+/** 12 closed weeks, no axes: the shape of the trend under a hero number */
+function Spark({ values, hot }: { values: (number | null)[]; hot: boolean }) {
+	const vs = values.filter((v): v is number => v != null);
+	if (vs.length < 2) return null;
+	const lo = Math.min(...vs);
+	const hi = Math.max(...vs);
+	const W = 120;
+	const H = 30;
+	const pts = values.flatMap((v, i) =>
+		v == null
+			? []
+			: [
+					[
+						(W * i) / (values.length - 1),
+						3 + (H - 6) * (1 - (hi > lo ? (v - lo) / (hi - lo) : 0.5)),
+					] as const,
+				],
+	);
+	const last = pts.at(-1)!;
 	return (
-		<div className="rounded-xl border border-line bg-panel p-4">
-			<div className="display text-[40px] tabular-nums">{v}</div>
-			<div className="text-[13px] text-ink">{l}</div>
-			<div className="mt-1 text-[11px] text-faint">{n}</div>
-		</div>
+		<svg
+			viewBox={`0 0 ${W} ${H}`}
+			preserveAspectRatio="none"
+			className="mt-3 block h-9 w-full overflow-visible"
+			aria-hidden
+		>
+			<path
+				d={smooth(pts)}
+				fill="none"
+				stroke={hot ? "var(--caju)" : "var(--lime)"}
+				strokeWidth={2}
+				vectorEffect="non-scaling-stroke"
+				strokeLinejoin="round"
+				strokeLinecap="round"
+			/>
+			<circle
+				cx={last[0]}
+				cy={last[1]}
+				r={3}
+				fill={hot ? "var(--caju)" : "var(--lime)"}
+				vectorEffect="non-scaling-stroke"
+			/>
+		</svg>
 	);
 }
 
-function Card({
-	title,
-	sub,
-	children,
-	className = "",
-}: {
-	title: string;
-	sub: string;
-	children: React.ReactNode;
-	className?: string;
-}) {
+function Card({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
 	return (
-		<div className={`min-w-0 rounded-xl border border-line bg-panel p-4 ${className}`}>
-			<h2 className="text-[13px] font-semibold">{title}</h2>
-			<p className="mb-2 text-[12px] text-faint">{sub}</p>
+		<div className="min-w-0 rounded-2xl border border-line bg-panel p-5">
+			<h2 className="display text-[22px]">{title}</h2>
+			<p className="mt-1 mb-3 text-[13px] text-faint">{sub}</p>
 			{children}
 		</div>
 	);
@@ -253,152 +443,318 @@ function Card({
 
 type Series = { label: string; color: string; values: (number | null)[] };
 
+/** Monotone cubic through the points (no overshoot below 0 or above 100%). */
+function smooth(pts: readonly (readonly [number, number])[]) {
+	const n = pts.length;
+	if (n < 2) return n ? `M${pts[0]![0]},${pts[0]![1]}` : "";
+	const dx: number[] = [];
+	const m: number[] = [];
+	for (let i = 0; i < n - 1; i++) {
+		dx[i] = pts[i + 1]![0] - pts[i]![0];
+		m[i] = (pts[i + 1]![1] - pts[i]![1]) / dx[i]!;
+	}
+	const tg = pts.map((_, i) =>
+		i === 0
+			? m[0]!
+			: i === n - 1
+				? m[n - 2]!
+				: m[i - 1]! * m[i]! <= 0
+					? 0
+					: (m[i - 1]! + m[i]!) / 2,
+	);
+	for (let i = 0; i < n - 1; i++) {
+		if (m[i] === 0) {
+			tg[i] = 0;
+			tg[i + 1] = 0;
+			continue;
+		}
+		const a = tg[i]! / m[i]!;
+		const b = tg[i + 1]! / m[i]!;
+		const s = a * a + b * b;
+		if (s > 9) {
+			const k = 3 / Math.sqrt(s);
+			tg[i] = k * a * m[i]!;
+			tg[i + 1] = k * b * m[i]!;
+		}
+	}
+	let d = `M${pts[0]![0]},${pts[0]![1]}`;
+	for (let i = 0; i < n - 1; i++) {
+		const [x0, y0] = pts[i]!;
+		const [x1, y1] = pts[i + 1]!;
+		const h = dx[i]! / 3;
+		d += ` C${x0 + h},${y0 + tg[i]! * h} ${x1 - h},${y1 - tg[i + 1]! * h} ${x1},${y1}`;
+	}
+	return d;
+}
+
+/** the chart is drawn in real pixels, so labels stay 12 px at any width */
+function useWidth() {
+	const ref = useRef<HTMLDivElement>(null);
+	const [w, setW] = useState(0);
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		setW(el.clientWidth);
+		const ro = new ResizeObserver(([e]) => setW(e!.contentRect.width));
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
+	return [ref, w] as const;
+}
+
 function Chart({
 	weeks,
 	series,
 	kind,
+	area = false,
 	max,
+	log,
 	yfmt = fmt,
+	H = 320,
 }: {
 	weeks: string[];
 	series: Series[];
 	kind: "line" | "bars";
+	/** fill under the first series */
+	area?: boolean;
 	max?: number;
+	/** log scale with these ticks: reply times run from minutes to weeks, a linear axis flattens the fast ones */
+	log?: number[];
 	yfmt?: (v: number) => string;
+	H?: number;
 }) {
+	const [ref, W] = useWidth();
+	const gid = useId();
 	const [hover, setHover] = useState<number | null>(null);
-	const W = 560;
-	const H = 200;
-	const L = 44;
-	const R = 8;
-	const T = 10;
-	const B = 22;
-	const iw = W - L - R;
+	const L = 52;
+	const R = 12;
+	const T = 22;
+	const B = 28;
+	const iw = Math.max(1, W - L - R);
 	const ih = H - T - B;
-	const bw = iw / weeks.length;
+	const n = weeks.length;
+	const bw = iw / Math.max(1, n);
+	const open = n - 1;
 	const top = Math.max(1, ...series.flatMap((s) => s.values.map((v) => v ?? 0)));
 	const nice =
 		max ??
 		(() => {
 			const p = 10 ** Math.floor(Math.log10(top));
-			return Math.ceil(top / p) * p;
+			const st = [1, 2, 2.5, 5, 10].find((k) => k * p * 4 >= top) ?? 10;
+			return st * p * 4;
 		})();
-	const y = (v: number) => T + ih - (v / nice) * ih;
+	const vals = series.flatMap((s) => s.values.filter((v): v is number => v != null && v > 0));
+	const lt = log && [
+		...log.filter((k) => k <= Math.min(...vals, log[0]!)).slice(-1),
+		...log.filter((k) => k > Math.min(...vals, log[0]!) && k < Math.max(...vals, 1)),
+		log.find((k) => k >= Math.max(...vals, 1)) ?? Math.max(...vals),
+	];
+	const ticks = lt ?? [0, 1, 2, 3, 4].map((i) => (nice * i) / 4);
+	const y = lt
+		? (v: number) => {
+				const [a, b] = [Math.log(lt[0]!), Math.log(lt.at(-1)!)];
+				return T + ih - ((Math.log(Math.max(v, lt[0]!)) - a) / (b - a || 1)) * ih;
+			}
+		: (v: number) => T + ih - (v / nice) * ih;
 	const cx = (i: number) => L + bw * i + bw / 2;
+	// labels at least ~52 px apart, always the open week
+	const every = Math.max(1, Math.ceil(52 / bw));
+	const lines = series.map((s) => {
+		// split at gaps: a week with no turns is not 0%
+		const segs: [number, number][][] = [[]];
+		s.values.forEach((v, i) => {
+			if (v == null) segs.push([]);
+			else segs.at(-1)!.push([cx(i), y(v)]);
+		});
+		return segs.filter((g) => g.length);
+	});
 	return (
-		<div className="relative">
+		<div ref={ref} className="relative">
 			{series.length > 1 && (
-				<div className="mb-1 flex flex-wrap gap-3 text-[12px] text-muted">
+				<div className="mb-2 flex flex-wrap gap-4 text-[13px] text-muted">
 					{series.map((s) => (
 						<span key={s.label} className="inline-flex items-center gap-1.5">
-							<i className="inline-block size-2.5 rounded-[3px]" style={{ background: s.color }} />
+							<i
+								className={clsx(
+									"inline-block",
+									kind === "line" ? "h-[3px] w-4 rounded" : "size-3 rounded-[3px]",
+								)}
+								style={{ background: s.color }}
+							/>
 							{s.label}
 						</span>
 					))}
 				</div>
 			)}
-			<svg
-				viewBox={`0 0 ${W} ${H}`}
-				className="block h-auto w-full"
-				role="img"
-				aria-label={series.map((x) => x.label).join(", ")}
-				onMouseLeave={() => setHover(null)}
-			>
-				{[0, 1, 2, 3, 4].map((i) => {
-					const v = (nice * i) / 4;
-					return (
-						<g key={i}>
-							<line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-							<text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={10} fill="var(--faint)">
-								{yfmt(v)}
+			{W > 0 && (
+				<svg
+					width={W}
+					height={H}
+					className="block"
+					role="img"
+					aria-label={series.map((x) => x.label).join(", ")}
+					onMouseLeave={() => setHover(null)}
+				>
+					<defs>
+						<linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+							<stop offset="0" stopColor={series[0]?.color} stopOpacity={0.28} />
+							<stop offset="1" stopColor={series[0]?.color} stopOpacity={0} />
+						</linearGradient>
+					</defs>
+					{/* the open week: still counting */}
+					<rect x={L + bw * open} y={T} width={bw} height={ih} fill="var(--ink)" opacity={0.045} />
+					<text
+						x={cx(open)}
+						y={T - 8}
+						textAnchor="middle"
+						fontSize={11}
+						fill="var(--faint)"
+						className="kicker"
+					>
+						{t("aberta")}
+					</text>
+					{ticks.map((v, i) => {
+						return (
+							<g key={v}>
+								<line
+									x1={L}
+									x2={W - R}
+									y1={y(v)}
+									y2={y(v)}
+									stroke="var(--line)"
+									strokeDasharray={i ? "2 4" : undefined}
+								/>
+								<text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize={12} fill="var(--faint)">
+									{yfmt(v)}
+								</text>
+							</g>
+						);
+					})}
+					{weeks.map((w, i) =>
+						(open - i) % every ? null : (
+							<text
+								key={w}
+								x={cx(i)}
+								y={H - 8}
+								textAnchor="middle"
+								fontSize={12}
+								fill={i === hover ? "var(--ink)" : "var(--faint)"}
+							>
+								{dm(w)}
 							</text>
-						</g>
-					);
-				})}
-				{weeks.map((w, i) =>
-					i % 2 === weeks.length % 2 ? null : (
-						<text key={w} x={cx(i)} y={H - 6} textAnchor="middle" fontSize={10} fill="var(--faint)">
-							{dm(w)}
-						</text>
-					),
-				)}
-				{hover != null && (
-					<rect x={L + bw * hover} y={T} width={bw} height={ih} fill="var(--ink)" opacity={0.05} />
-				)}
-				{kind === "line"
-					? series.map((s) => {
-							const pts = s.values.flatMap((v, i) => (v == null ? [] : [[cx(i), y(v)] as const]));
-							return (
+						),
+					)}
+					{hover != null && kind === "line" && (
+						<line
+							x1={cx(hover)}
+							x2={cx(hover)}
+							y1={T}
+							y2={T + ih}
+							stroke="var(--faint)"
+							strokeWidth={1}
+						/>
+					)}
+					{hover != null && kind === "bars" && (
+						<rect
+							x={L + bw * hover}
+							y={T}
+							width={bw}
+							height={ih}
+							fill="var(--ink)"
+							opacity={0.06}
+						/>
+					)}
+					{kind === "line"
+						? series.map((s, si) => (
 								<g key={s.label}>
-									<polyline
-										fill="none"
-										stroke={s.color}
-										strokeWidth={2}
-										strokeLinejoin="round"
-										points={pts.map((p) => p.join(",")).join(" ")}
-									/>
-									{pts.map(([px, py]) => (
-										<circle
-											key={px}
-											cx={px}
-											cy={py}
-											r={hover != null && px === cx(hover) ? 4.5 : 3}
-											fill={s.color}
-											stroke="var(--panel)"
-											strokeWidth={2}
+									{area &&
+										si === 0 &&
+										lines[0]!.map((g) => (
+											<path
+												key={g[0]![0]}
+												d={`${smooth(g)} L${g.at(-1)![0]},${T + ih} L${g[0]![0]},${T + ih} Z`}
+												fill={`url(#${gid})`}
+											/>
+										))}
+									{lines[si]!.map((g) => (
+										<path
+											key={g[0]![0]}
+											d={smooth(g)}
+											fill="none"
+											stroke={s.color}
+											strokeWidth={si === 0 ? 3 : 2}
+											strokeLinejoin="round"
+											strokeLinecap="round"
 										/>
 									))}
+									{s.values.map((v, i) =>
+										v == null || (i !== hover && i !== open) ? null : (
+											<circle
+												// biome-ignore lint/suspicious/noArrayIndexKey: one point per week
+												key={i}
+												cx={cx(i)}
+												cy={y(v)}
+												r={i === hover ? 5 : 4}
+												// the open week's point is hollow: not final yet
+												fill={i === open && i !== hover ? "var(--panel)" : s.color}
+												stroke={i === open && i !== hover ? s.color : "var(--panel)"}
+												strokeWidth={2}
+											/>
+										),
+									)}
 								</g>
-							);
-						})
-					: weeks.map((w, i) => {
-							const gw = Math.min(bw - 6, 36);
-							const sw = (gw - 2 * (series.length - 1)) / series.length;
-							const x0 = L + bw * i + (bw - gw) / 2;
-							return series.map((s, j) => {
-								const v = s.values[i] ?? 0;
-								const h = T + ih - y(v);
-								if (!v) return null;
-								const x = x0 + j * (sw + 2);
-								const r = Math.min(4, sw / 2, h);
-								// rounded top, square at the baseline
-								return (
-									<path
-										key={`${w}${s.label}`}
-										d={`M${x},${T + ih} V${y(v) + r} q0,${-r} ${r},${-r} H${x + sw - r} q${r},0 ${r},${r} V${T + ih} Z`}
-										fill={s.color}
-									/>
-								);
-							});
-						})}
-				{weeks.map((w, i) => (
-					// biome-ignore lint/a11y/noStaticElementInteractions: hover target for the tooltip; the table below carries the same numbers
-					<rect
-						key={w}
-						x={L + bw * i}
-						y={T}
-						width={bw}
-						height={ih}
-						fill="transparent"
-						onMouseEnter={() => setHover(i)}
-					/>
-				))}
-			</svg>
-			{hover != null && (
+							))
+						: weeks.map((w, i) => {
+								const gw = Math.min(bw - 8, 14 * series.length + 2 * (series.length - 1));
+								const sw = (gw - 2 * (series.length - 1)) / series.length;
+								const x0 = L + bw * i + (bw - gw) / 2;
+								return series.map((s, j) => {
+									const v = s.values[i] ?? 0;
+									const h = T + ih - y(v);
+									if (!v) return null;
+									const x = x0 + j * (sw + 2);
+									const r = Math.min(4, sw / 2, h);
+									// rounded top, square at the baseline
+									return (
+										<path
+											key={`${w}${s.label}`}
+											d={`M${x},${T + ih} V${y(v) + r} q0,${-r} ${r},${-r} H${x + sw - r} q${r},0 ${r},${r} V${T + ih} Z`}
+											fill={s.color}
+											opacity={i === open ? 0.55 : 1}
+										/>
+									);
+								});
+							})}
+					{weeks.map((w, i) => (
+						// biome-ignore lint/a11y/noStaticElementInteractions: hover target for the tooltip; the table below carries the same numbers
+						<rect
+							key={w}
+							x={L + bw * i}
+							y={T}
+							width={bw}
+							height={ih}
+							fill="transparent"
+							onMouseEnter={() => setHover(i)}
+						/>
+					))}
+				</svg>
+			)}
+			{hover != null && W > 0 && (
 				<div
-					className="pointer-events-none absolute top-6 z-10 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] shadow-lg"
+					className="pointer-events-none absolute top-10 z-10 min-w-40 rounded-xl border border-line bg-bg px-3 py-2 text-[13px] shadow-lg"
 					style={
-						hover > weeks.length / 2
-							? { right: `${100 - (100 * (L + bw * hover)) / W}%` }
-							: { left: `${(100 * (L + bw * (hover + 1))) / W}%` }
+						hover > n / 2 ? { right: W - (L + bw * hover) + 8 } : { left: L + bw * (hover + 1) + 8 }
 					}
 				>
-					<div className="font-medium">{tf("semana de {d}", { d: dm(weeks[hover]!) })}</div>
+					<div className="mb-1 font-semibold">
+						{tf("semana de {d}", { d: dm(weeks[hover]!) })}
+						{hover === open && <span className="ml-1 font-normal text-faint">{t("(aberta)")}</span>}
+					</div>
 					{series.map((s) => (
-						<div key={s.label} className="flex items-center gap-1.5 text-muted">
-							<i className="inline-block size-2 rounded-[2px]" style={{ background: s.color }} />
-							{s.label}:{" "}
-							<span className="text-ink tabular-nums">
+						<div key={s.label} className="flex items-center gap-2 text-muted">
+							<i className="inline-block size-2.5 rounded-[3px]" style={{ background: s.color }} />
+							<span className="flex-1">{s.label}</span>
+							<span className="font-semibold text-ink tabular-nums">
 								{s.values[hover] == null ? "—" : yfmt(s.values[hover]!)}
 							</span>
 						</div>
