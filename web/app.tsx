@@ -59,6 +59,7 @@ import {
 	TOKEN,
 } from "./api.ts";
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
+import logo from "./logo.svg";
 import { MissedBlock } from "./missed.tsx";
 import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
 import { PerfStrip, usePerfHeadline } from "./stats.tsx";
@@ -279,7 +280,8 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 				</span>
 				<span className={clsx("min-w-0 leading-tight", !compact && "flex-1")}>
 					{!compact && (
-						<span className="block whitespace-nowrap text-[11px] font-medium tracking-wide text-faint">
+						<span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium tracking-wide text-faint">
+							<img src={logo} alt="" className="size-3.5" />
 							zapzero · {t("controlando")}
 						</span>
 					)}
