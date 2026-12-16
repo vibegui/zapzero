@@ -27,7 +27,15 @@ export function parseOut(out: string): unknown {
 	}
 }
 
-async function deco(args: string[]) {
+// One CLI process at a time: parallel `bun x` runs race on the same install dir and fail.
+let queue: Promise<unknown> = Promise.resolve();
+function deco(args: string[]) {
+	const run = queue.then(() => decoNow(args));
+	queue = run.catch(() => {});
+	return run;
+}
+
+async function decoNow(args: string[]) {
 	const p = Bun.spawn([...CLI, ...HOME, ...args], { stdout: "pipe", stderr: "pipe" });
 	const kill = setTimeout(() => p.kill(), 90_000);
 	const [out, err] = [await new Response(p.stdout).text(), await new Response(p.stderr).text()];
@@ -233,23 +241,14 @@ export const gmail: Source = {
 				.filter((t) => known.get(t.id)?.rev !== t.historyId)
 				.slice(0, MAX_GETS);
 			const fresh = new Map<string, SourceItem>();
-			// 6 at a time: each read is a CLI process of a few seconds
-			for (let i = 0; i < changed.length; i += 6)
-				await Promise.all(
-					changed.slice(i, i + 6).map(async (t) => {
-						const r = await call<{ thread: Thread }>(
-							s.connection,
-							s.org,
-							"gmail_get_conversation",
-							{
-								id: t.id,
-								format: "metadata",
-							},
-						);
-						const it = threadItem(r.thread, t.snippet ?? "");
-						if (it) fresh.set(t.id, it);
-					}),
-				);
+			for (const t of changed) {
+				const r = await call<{ thread: Thread }>(s.connection, s.org, "gmail_get_conversation", {
+					id: t.id,
+					format: "metadata",
+				});
+				const it = threadItem(r.thread, t.snippet ?? "");
+				if (it) fresh.set(t.id, it);
+			}
 			const out: SourceItem[] = [];
 			for (const t of threads) {
 				// past the budget a known thread keeps its last reading; the rest comes on the next read
