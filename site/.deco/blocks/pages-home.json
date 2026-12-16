@@ -4,7 +4,7 @@
   "path": "/pt",
   "seo": {
     "__resolveType": "website/sections/Seo/SeoV2.tsx",
-    "title": "zapzero · Inbox zero pro WhatsApp",
+    "title": "zapzero · Inbox zero em todos os canais",
     "description": "Zere o WhatsApp. A IA tria cada conversa e rascunha a resposta no seu jeito de escrever. Sem bot, sem risco, sem sair do seu Mac.",
     "type": "website",
     "noIndexing": false,
@@ -15,8 +15,8 @@
       "__resolveType": "site/sections/Hero.tsx",
       "domain": "zapzero.dev",
       "eyebrow": "App pro Mac · MCP local pro Claude",
-      "title": "Zere o WhatsApp.",
-      "subtitle": "Transforme seu WhatsApp Desktop num MCP local pro Claude, com uma UX dedicada.",
+      "title": "Inbox zero em todos os canais.",
+      "subtitle": "Com o seu Jev, no seu Mac: WhatsApp, Gmail e deco.chat numa fila só, um item por vez.",
       "body": "Baixe o app e ele lê suas conversas ali mesmo, no Mac, só leitura. No painel, a IA mostra quem está esperando você e deixa a resposta escrita do seu jeito: Y abre o WhatsApp com o texto pronto e você dá Enter. No Claude, um clique conecta o zapzero e você pergunta \"quem está me esperando?\".",
       "ctaLabel": "Baixar pro Mac",
       "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg",
@@ -26,7 +26,8 @@
         "Somente leitura",
         "Nada sai do seu Mac",
         "Nada é enviado sem você",
-        "Open source (MIT)"
+        "Open source (MIT)",
+        "Leva o Parachute junto"
       ],
       "otherLangLabel": "EN",
       "otherLangHref": "/en?lang=en",

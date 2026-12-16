@@ -1,18 +1,19 @@
-/* zapzero landing. Tokens from the panel (web/styles.css), light and dark follow the system. */
+/* zapzero landing. The deco family tokens (decocms.com: forest, lime, caju, cream, ink; Phudu + Inter),
+   light and dark follow the system. */
 :root {
-  --bg: #f6f5f1;
-  --panel: #ffffff;
-  --sunken: #efede7;
-  --line: #e3e0d8;
-  --ink: #1b1d1c;
-  --muted: #5f6460;
-  --faint: #9a9d99;
-  --accent: #128c5e;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcf2e7;
-  --hot: #d4442e;
+  --bg: #faf7ea;
+  --panel: #fefdfb;
+  --sunken: #f1efe3;
+  --line: #e2dfcf;
+  --ink: #0a0a09;
+  --muted: #565a4f;
+  --faint: #97998c;
+  --accent: #07401a;
+  --accent-ink: #faf7ea;
+  --accent-soft: #ebf8aa;
+  --hot: #fa7d00;
   --warn: #b7791f;
-  --bubble-me: #d9f4e4;
+  --bubble-me: #ebf8aa;
   --bubble-them: #ffffff;
   --fill: #fff1c7;
   --s1: #2a78d6;
@@ -28,7 +29,8 @@
   --band-muted: #93a09a;
   --band-line: #222826;
   --shadow: 0 1px 0 rgb(0 0 0 / 0.03), 0 30px 80px -30px rgb(20 40 30 / 0.35);
-  --sans: Archivo, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: Phudu, Archivo, ui-sans-serif, system-ui, sans-serif;
+  --sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
@@ -39,24 +41,24 @@
     --s1: #3987e5;
     --s2: #d95926;
     --s3: #199e70;
-    --bg: #0b0d0c;
-    --panel: #121514;
-    --sunken: #0f1211;
-    --line: #222826;
-    --ink: #e8ebe9;
-    --muted: #93a09a;
-    --faint: #5d6863;
-    --accent: #2fbf7f;
-    --accent-ink: #05130c;
-    --accent-soft: #11291e;
-    --hot: #f0705a;
+    --bg: #0a0a09;
+    --panel: #11130f;
+    --sunken: #0e100c;
+    --line: #23271f;
+    --ink: #faf7ea;
+    --muted: #a3a796;
+    --faint: #5f6356;
+    --accent: #d0ec1a;
+    --accent-ink: #07401a;
+    --accent-soft: #1d2a08;
+    --hot: #fa7d00;
     --warn: #e0a84a;
-    --bubble-me: #123326;
+    --bubble-me: #16300f;
     --bubble-them: #1a1f1d;
     --fill: #3a2e10;
     --fill-ink: #f3c96b;
-    --band: #101c16;
-    --band-line: #1f3329;
+    --band: #07401a;
+    --band-line: #145a2a;
     --shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 40px 100px -30px rgb(0 0 0 / 0.8);
     color-scheme: dark;
   }
@@ -111,18 +113,18 @@ p {
 
 /* ---- type ---- */
 .display {
-  font-weight: 850;
-  font-stretch: 112%;
+  font-family: var(--display);
+  font-weight: 800;
   font-size: clamp(56px, 11.5vw, 168px);
   line-height: 0.88;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
 }
 .title {
+  font-family: var(--display);
   font-weight: 800;
-  font-stretch: 108%;
   font-size: clamp(36px, 5.6vw, 72px);
   line-height: 0.98;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   max-width: 16ch;
 }
 .title .dim {
@@ -1602,4 +1604,142 @@ button.btn {
 }
 .top .btn.small {
   white-space: nowrap;
+}
+
+/* ---- Parachute (/parachute): forest, lime, caju ---- */
+.pc {
+  --pc-forest: #07401a;
+  --pc-lime: #d0ec1a;
+  --pc-caju: #fa7d00;
+  --pc-cream: #faf7ea;
+  background: var(--pc-forest);
+  color: var(--pc-cream);
+  min-height: 100vh;
+  padding-bottom: 96px;
+}
+.pc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 0;
+}
+.pc-brand {
+  font: 800 22px/1 var(--display);
+  color: var(--pc-lime);
+  letter-spacing: -0.02em;
+}
+.pc-home {
+  color: var(--pc-cream);
+  opacity: 0.8;
+  font-size: 15px;
+}
+.pc-hero {
+  padding: 56px 0 24px;
+}
+.pc-eyebrow {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  animation: pc-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pc-title {
+  font: 800 clamp(44px, 8vw, 104px) / 0.95 var(--display);
+  letter-spacing: -0.02em;
+  max-width: 14ch;
+  margin-top: 16px;
+  animation: pc-in 0.9s 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pc-sub {
+  font-size: clamp(18px, 2vw, 22px);
+  max-width: 40ch;
+  margin-top: 20px;
+  opacity: 0.85;
+  animation: pc-in 0.9s 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pc-hud {
+  margin: 48px 0 40px;
+  padding: 28px 32px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.18);
+  border: 1px solid rgb(208 236 26 / 0.25);
+  max-width: 560px;
+}
+.pc-clock {
+  font: 800 clamp(96px, 20vw, 220px) / 0.9 var(--display);
+  color: var(--pc-lime);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.pc-quota {
+  margin-top: 12px;
+  font-size: 18px;
+}
+.pc-alert {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--pc-caju);
+  color: #0a0a09;
+  font-weight: 600;
+  font-size: 15px;
+}
+.pc-cta {
+  display: inline-block;
+  padding: 14px 28px;
+  border-radius: 999px;
+  background: var(--pc-lime);
+  color: var(--pc-forest);
+  font-weight: 700;
+  text-decoration: none;
+}
+.pc-note {
+  margin-top: 12px;
+  font-size: 15px;
+  opacity: 0.75;
+}
+.pc-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 32px;
+  padding-top: 64px;
+  border-top: 1px solid rgb(250 247 234 / 0.15);
+  margin-top: 64px;
+}
+.pc-points h2 {
+  font: 700 24px/1.1 var(--display);
+  color: var(--pc-lime);
+  letter-spacing: -0.02em;
+}
+.pc-points p {
+  margin-top: 10px;
+  opacity: 0.85;
+}
+.pc-promises {
+  list-style: none;
+  padding: 0;
+  margin: 56px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pc-promises li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgb(250 247 234 / 0.3);
+  font-size: 14px;
+}
+@keyframes pc-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-eyebrow,
+  .pc-title,
+  .pc-sub {
+    animation: none;
+  }
 }

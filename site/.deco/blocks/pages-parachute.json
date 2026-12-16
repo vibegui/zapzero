@@ -1,0 +1,53 @@
+{
+  "name": "Parachute (PT)",
+  "__resolveType": "website/pages/Page.tsx",
+  "path": "/pt/parachute",
+  "seo": {
+    "__resolveType": "website/sections/Seo/SeoV2.tsx",
+    "title": "Parachute · seu Skydive dura a semana toda",
+    "description": "Um timer na tela mostra quanto da sua sessão já foi e quanto da cota da semana sobra. Saiu do foco, ele fica laranja.",
+    "type": "website",
+    "noIndexing": false,
+    "image": "https://zapzero.dev/og.png"
+  },
+  "sections": [
+    {
+      "__resolveType": "site/sections/Parachute.tsx",
+      "eyebrow": "Vem junto com o zapzero · Mac",
+      "title": "Seu Skydive dura a semana toda.",
+      "clock": "47:12",
+      "quota": "restam 38% da semana · nesse ritmo acaba qui 18/12",
+      "alert": "fora do foco: YouTube",
+      "ctaLabel": "Baixar pro Mac",
+      "ctaNote": "Um download, leva os dois: o zapzero e o Parachute.",
+      "homeLabel": "zapzero",
+      "homeHref": "/pt",
+      "points": [
+        {
+          "title": "A sessão de verdade",
+          "body": "Conta o tempo em que você está no Skydive, não o tempo com ele aberto. Dois minutos parado e o relógio pausa."
+        },
+        {
+          "title": "A cota da semana",
+          "body": "Lê o quanto já foi usado do seu plano e diz se, nesse ritmo, ela acaba antes de voltar. Você põe uma meta por sessão."
+        },
+        {
+          "title": "Foco com o Jev",
+          "body": "Olha só o app e o título da janela da frente, nunca a tela. Senhas, bancos e conversas nunca saem do Mac."
+        },
+        {
+          "title": "Inbox zero com o agente",
+          "body": "No modo inbox zero, o Skydive pega a fila do zapzero (WhatsApp, deco.chat, Gmail) e vai item por item com você."
+        }
+      ],
+      "promises": [
+        "Sem captura de tela",
+        "Nada é enviado sem você",
+        "A chave do OpenRouter é sua",
+        "Open source (MIT)"
+      ],
+      "subtitle": "Um timer na tela mostra quanto da sua sessão já foi e quanto da cota da semana sobra. Saiu do foco, ele fica laranja.",
+      "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg"
+    }
+  ]
+}

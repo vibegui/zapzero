@@ -15,8 +15,8 @@
       "__resolveType": "site/sections/Hero.tsx",
       "domain": "zapzero.dev",
       "eyebrow": "Mac app · local MCP for Claude",
-      "title": "Clear your WhatsApp.",
-      "subtitle": "Turn your WhatsApp Desktop into a local MCP for Claude, with a dedicated UX.",
+      "title": "Inbox zero on every channel.",
+      "subtitle": "With your Jev, on your Mac: WhatsApp, Gmail and deco.chat in one queue, one item at a time.",
       "body": "Download the app and it reads your chats right there on your Mac, read-only. In the panel, AI shows who's waiting on you and leaves a reply written your way: Y opens WhatsApp with the text ready and you hit Enter. In Claude, one click connects zapzero and you ask \"who's waiting on me?\".",
       "ctaLabel": "Download for Mac",
       "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg",
@@ -26,7 +26,8 @@
         "Read-only",
         "Nothing leaves your Mac",
         "Nothing sent without you",
-        "Open source (MIT)"
+        "Open source (MIT)",
+        "Parachute comes with it"
       ],
       "otherLangLabel": "PT",
       "otherLangHref": "/pt?lang=pt",

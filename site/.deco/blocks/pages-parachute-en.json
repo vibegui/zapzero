@@ -1,0 +1,53 @@
+{
+  "name": "Parachute (EN)",
+  "__resolveType": "website/pages/Page.tsx",
+  "path": "/en/parachute",
+  "seo": {
+    "__resolveType": "website/sections/Seo/SeoV2.tsx",
+    "title": "Parachute · your Skydive lasts the whole week",
+    "description": "A timer on screen shows how long this session has run and how much of the week's quota is left. Drift off focus and it turns orange.",
+    "type": "website",
+    "noIndexing": false,
+    "image": "https://zapzero.dev/og.png"
+  },
+  "sections": [
+    {
+      "__resolveType": "site/sections/Parachute.tsx",
+      "eyebrow": "Comes with zapzero · Mac",
+      "title": "Your Skydive lasts the whole week.",
+      "subtitle": "A timer on screen shows how long this session has run and how much of the week's quota is left. Drift off focus and it turns orange.",
+      "clock": "47:12",
+      "quota": "38% of the week left · at this pace it runs out Thu 12/18",
+      "alert": "off focus: YouTube",
+      "ctaLabel": "Download for Mac",
+      "ctaNote": "One download, you get both: zapzero and Parachute.",
+      "homeLabel": "zapzero",
+      "homeHref": "/en",
+      "points": [
+        {
+          "title": "The real session",
+          "body": "It counts the time you work in Skydive, not the time it sits open. Two idle minutes and the clock pauses."
+        },
+        {
+          "title": "The week's quota",
+          "body": "It reads how much of your plan is used and tells you if, at this pace, it runs out before it resets. Set a cap per session."
+        },
+        {
+          "title": "Focus with Jev",
+          "body": "It reads only the front app and window title, never the screen. Passwords, banks and chats never leave your Mac."
+        },
+        {
+          "title": "Inbox zero with your agent",
+          "body": "In inbox zero mode, Skydive takes zapzero's queue (WhatsApp, deco.chat, Gmail) and goes item by item with you."
+        }
+      ],
+      "promises": [
+        "No screen capture",
+        "Nothing is sent without you",
+        "Your own OpenRouter key",
+        "Open source (MIT)"
+      ],
+      "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg"
+    }
+  ]
+}
