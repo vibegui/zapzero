@@ -52,6 +52,15 @@ const area = createRoute({
 		return <Category view={{ kind: "area", id }} pk={pk} />;
 	},
 });
+const decisoes = createRoute({
+	getParentRoute: () => root,
+	path: "/decisoes",
+	validateSearch: pkSearch,
+	component: function DecisionsRoute() {
+		const { pk } = decisoes.useSearch();
+		return <Category view={{ kind: "dec" }} pk={pk} />;
+	},
+});
 const voz = createRoute({ getParentRoute: () => root, path: "/voz", component: VoiceScreen });
 const desempenho = createRoute({
 	getParentRoute: () => root,
@@ -81,6 +90,7 @@ const router = createRouter({
 		index,
 		category,
 		area,
+		decisoes,
 		voz,
 		desempenho,
 		agenda,

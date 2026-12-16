@@ -94,13 +94,10 @@ export const api = {
 	decideMany: (b: { kind: "archive" | "done"; items: { pk: number; lastPk: number }[] }) =>
 		call<{ ok: true; n: number }>("decide/many", b),
 	undoMany: (b: { items: { pk: number; lastPk: number }[] }) => call<{ ok: true }>("undo/many", b),
-	event: (pk: number) =>
-		call<{ lastPk: number; when: string; guests: string[] } | null>(`event/${pk}`),
 	schedule: (pk: number) =>
 		call<{ ok: boolean; result: string; eventId: string | null }>("event/schedule", { pk }),
 	invite: (b: { pk: number; email: string }) =>
 		call<{ ok: boolean; result: string }>("event/invite", b),
-	draft: (pk: number) => call<{ text: string }>(`draft/${pk}`, {}),
 	refresh: () => call<{ ok: true }>("refresh", {}),
 	snapshot: () => call<{ ok: true }>("snapshot", {}),
 	area: (action: "accept" | "dismiss" | "remove", id: string) =>
@@ -108,8 +105,6 @@ export const api = {
 	suggest: () => call<{ ok: true; count: number }>("suggest", {}),
 	saveVoice: (b: { perfil: Record<string, string>; voz: string }) => call<{ ok: true }>("voice", b),
 	suggestVoice: () => call<Voice>("voice/suggest", {}),
-	compose: (pk: number, b: { template: string; picks: { slot: string; value: string }[] }) =>
-		call<{ text: string }>(`compose/${pk}`, b),
 	proposal: (msg: number, b: { action: "accept" | "dismiss"; emails?: string[] }) =>
 		call<{ ok: true }>(`proposal/${msg}`, b),
 	digest: () => call<{ digest: Digest | null; running: boolean }>("digest"),
@@ -123,7 +118,6 @@ export const api = {
 			next: number;
 		}>("emails"),
 	findEmails: () => call<{ running: boolean }>("emails/find", {}),
-	emailsOf: (pk: number) => call<string[]>(`emails/${pk}`),
 	setPrimary: (b: { phone: string; email: string }) => call<{ ok: true }>("emails/primary", b),
 	askEmail: (pk: number, text: string) =>
 		call<{ via: "whatsapp" | "clipboard" }>(`ask-email/${pk}`, { text }),

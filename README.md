@@ -6,7 +6,7 @@
 
 Turn your WhatsApp Desktop into a local MCP for Claude, with a dedicated UX: a Mac app that runs the panel and an MCP server on your machine, so your Claude can read and help you sort your WhatsApp.
 
-zapzero reads the WhatsApp Desktop app's own database on your Mac, **read-only**. AI triages every chat (who is waiting on whom, how urgent, who this person is to you) and drafts a reply in your own tone of voice for everyone waiting on you. You clear it from the keyboard: **Y** opens the chat in WhatsApp with the reply typed in, you press Enter. Next.
+zapzero reads the WhatsApp Desktop app's own database on your Mac, **read-only**. AI triages every chat (who is waiting on whom, how urgent, who this person is to you) and writes a short brief for each one that needs you: why it is there, what they asked, what is left for you to decide and what is at stake. You review them one by one, alone or with a voice agent through the MCP: open in WhatsApp, reply there, archive. Next.
 
 ![The zapzero panel, with made-up names](docs/panel.png)
 
@@ -16,7 +16,7 @@ zapzero reads the WhatsApp Desktop app's own database on your Mac, **read-only**
 
 - **Read-only.** zapzero copies the database the official app already keeps on disk (`sqlite3 mode=ro` + `.backup`) and works on the copy. It never writes to WhatsApp's files.
 - **No bot, no linked device, no unofficial API.** Nothing talks to WhatsApp's servers. To WhatsApp, it's just you using the app.
-- **Nothing is sent by zapzero.** A reply is typed into WhatsApp Desktop; you press Enter. Commitments (dates, prices, yes/no) are left `[in brackets]` for you to fill, and **Y** selects a bracket instead of sending.
+- **Nothing is sent by zapzero.** You reply in WhatsApp yourself. Archive is the one thing it does in WhatsApp, on your click, and it counts only once WhatsApp's own database shows the chat archived.
 - **No zapzero cloud.** Snapshots and state live in `~/Library/Application Support/zap` (chmod 700). Only the excerpt of each conversation goes to the model you choose, with your own key.
 
 ## What you get
@@ -27,7 +27,8 @@ zapzero reads the WhatsApp Desktop app's own database on your Mac, **read-only**
 - **Performance ("Desempenho").** Week by week over the last 13: how often you answered within 24 h, how long you typically take, who never got an answer, split by saved contacts, strangers and groups. Computed from the snapshot, no AI. A "turn" is a message that arrives after you spoke and after an hour of silence, so a live back-and-forth counts once.
 - **Calendar, through your own Claude.** When a reply names a time ("14h30 fica bom"), the panel offers "create the event in my calendar" (on by default, `C` toggles). After you press Y, zapzero runs your Claude Code headless (`claude -p`) with exactly one tool allowed, your calendar connector's create-event, and the event lands in your calendar. If the other person wrote an e-mail in the chat, the panel offers to invite it (you see the address before Y; the server only accepts addresses that appear in that chat), with a Meet link. No e-mail yet? One click adds "Me passa seu e-mail que te mando o convite?" to the reply, and when they answer with it the chat shows "Adicionar <e-mail> no convite": your Claude adds them to the same event (only the update-event tool allowed). zapzero holds no calendar credentials. Settings: `ZAP_CLAUDE`, `ZAP_CALENDAR_TOOL`, `ZAP_AGENT_MODEL`.
 - **Use it from Claude.** `bun run setup` links a Claude Code skill: ask Claude "who's waiting on me?", "how fast did I answer this month?" or "I live in Rio, fix my profile", and it calls zapzero locally through `bun run zap api …`. No MCP server or token to configure (there is a local one too, below).
-- **Keyboard flow:** `Y` reply · `E` edit · `R` new draft · `D` resolved · `A` archive · `S` skip · `I` ignore this person forever · `J`/`K` move · `Z` undo · `⌘↵` reply from the editor.
+- **Daily review:** per chat, what put it in its list (facts apart from inferences, with probabilities), context, what they asked, what you still owe, the decision and what is at stake, the tone (productive, incomplete, resigned, cynical, or "not enough evidence") and the signals behind it. **Decisões pendentes** lists every open decision. Nothing the chat doesn't show is filled in.
+- **Keyboard flow:** `O` open in WhatsApp · `A` archive (leaves the list only once WhatsApp shows it archived; otherwise it stays, in red, with the reason and a retry) · `J`/`K` next/previous · `D` resolved · `S` skip · `I` ignore this person forever · `Z` undo.
 - **Runs in the background**, re-reading WhatsApp every 15 minutes and only re-doing AI work for chats that changed.
 
 The panel is in Portuguese or English (setup asks).
@@ -36,7 +37,7 @@ The panel is in Portuguese or English (setup asks).
 
 - macOS with [WhatsApp Desktop](https://www.whatsapp.com/download) linked to your phone. Linking syncs about the last 3 months of messages; older chats show in the list without text.
 - [Bun](https://bun.com) 1.3+.
-- [Claude Code](https://claude.com/claude-code), logged in. zapzero runs it headless (`claude -p`, no tools, no MCP) and your Claude subscription pays for triage, drafts, rewrites, profile and suggestions. Nothing else to pay or configure.
+- [Claude Code](https://claude.com/claude-code), logged in. zapzero runs it headless (`claude -p`, no tools, no MCP) and your Claude subscription pays for triage, briefs, profile and suggestions. Nothing else to pay or configure.
 - Or a local model with [Ollama](https://ollama.com): nothing leaves your Mac. Setup asks which AI to use, and the panel language (Portuguese or English).
 - Optional: an [OpenRouter](https://openrouter.ai/keys) key. It unlocks Jev (`typesafe/jev-1.14`) for triage: faster than batching through Claude and about US$0.00005 per chat (US$0.09 to triage 1,600 chats). Without Claude Code, OpenRouter also runs the chat model (`ZAP_LLM=openrouter`).
 
@@ -84,12 +85,12 @@ claude mcp add --scope user --transport http zapzero http://127.0.0.1:8810/mcp \
   --header "Authorization: Bearer <token>"     # token: ~/Library/Application Support/zap/token
 ```
 
-Tools: `inbox`, `chat`, `stats`, `decide` (done, skip, archive, ignore: only zapzero's own list), `undo`, `refresh`. None of them sends anything. The `panel` tool also serves the panel as an [MCP App](https://github.com/modelcontextprotocol/ext-apps) screen for hosts on this Mac.
+Tools: `inbox` (with each chat's brief, reasons, tone and the pending decisions), `show` (the open panel follows the chat you are on), `chat`, `stats`, `decide` (archive archives in WhatsApp and answers ok only once it is confirmed; done, skip, ignore change only zapzero's list), `undo`, `refresh`. None of them sends anything. The `panel` tool also serves the panel as an [MCP App](https://github.com/modelcontextprotocol/ext-apps) screen for hosts on this Mac.
 
 ### Commands
 
 ```sh
-bun run zap refresh     # snapshot -> triage -> drafts, once
+bun run zap refresh     # snapshot -> triage -> briefs, once
 bun run zap inbox       # counts per category
 bun run zap voice       # re-read how you write
 bun run zap suggest     # suggest new areas now
@@ -115,7 +116,7 @@ rm -r ~/Library/Application\ Support/zap    # your snapshots, drafts and decisio
 WhatsApp Desktop's SQLite ──read-only copy──▶ snapshot (every 15 min)
                                                    │
              Jev: wait / urgency / who / area ◀────┤  only chats whose last message changed
-     chat model: draft in your voice, areas ◀──────┘
+   chat model: brief per chat, areas ◀──────────┘
                                                    │
          panel (React) ◀── Hono API on 127.0.0.1, token-gated ──▶ `open whatsapp://send?…` (you press Enter)
 ```

@@ -339,4 +339,65 @@ const EN: Record<string, string> = {
 	enviadas: "sent",
 	"(aberta)": "(open)",
 	"semana de {d}": "week of {d}",
+	// review flow (web/app.tsx Review)
+	"Decisões pendentes": "Pending decisions",
+	"Em jogo:": "At stake:",
+	"arquivando no WhatsApp…": "archiving in WhatsApp…",
+	"Não arquivou:": "Not archived:",
+	"{name}: arquivada no WhatsApp (conferido)": "{name}: archived in WhatsApp (checked)",
+	"{name}: {why}": "{name}: {why}",
+	produtiva: "productive",
+	incompleta: "incomplete",
+	resignada: "resigned",
+	cínica: "cynical",
+	"sem sinal": "no signal",
+	"Sem leitura de tom ainda (sai na próxima triagem).":
+		"No tone reading yet (comes with the next triage).",
+	"Evidência insuficiente para dizer o tom.": "Not enough evidence to read the tone.",
+	"Evidência insuficiente para dizer o tom (palpite fraco: {tom}, {p}%).":
+		"Not enough evidence to read the tone (weak guess: {tom}, {p}%).",
+	"Provavelmente {tom} ({p}%)": "Probably {tom} ({p}%)",
+	"última mensagem {d}": "last message {d}",
+	"esperando desde {d} ({t})": "waiting since {d} ({t})",
+	"Não arquivou no WhatsApp. A conversa continua aqui.":
+		"Not archived in WhatsApp. The chat stays here.",
+	"Por que está aqui": "Why it is here",
+	"sem triagem ainda": "not triaged yet",
+	"lido na conversa": "read in the chat",
+	"inferência da triagem": "triage inference",
+	"Borda contínua: lido na conversa. Tracejada: inferência.":
+		"Solid border: read in the chat. Dashed: inference.",
+	"Evidência insuficiente: as mensagens que o Mac tem não bastam para entender o assunto. Leia no WhatsApp.":
+		"Not enough evidence: the messages on this Mac don't explain the subject. Read it in WhatsApp.",
+	"Você decide": "You decide",
+	"a conversa não diz": "the chat doesn't say",
+	Contexto: "Context",
+	"A conversa não mostra quem é nem o histórico.":
+		"The chat doesn't show who this is or the history.",
+	"O que pediu": "What they asked",
+	"Nada explícito.": "Nothing explicit.",
+	"O que falta você responder": "What you still owe",
+	"Nada pendente.": "Nothing pending.",
+	Resumo: "Summary",
+	"Ainda sem resumo para a última mensagem: sai no próximo refresh. Abaixo, a última mensagem como está.":
+		"No summary for the last message yet: it comes with the next refresh. Below, the last message as is.",
+	"última mensagem, {d}:": "last message, {d}:",
+	Tom: "Tone",
+	inferência: "inference",
+	"Sinais observados": "Observed signals",
+	"o que sustenta a leitura": "what the reading rests on",
+	"Próximo passo": "Next step",
+	sugestão: "suggestion",
+	"Ao resolver, garantir a call no calendário com":
+		"On resolve, make sure the call is in the calendar with",
+	"Abrir no WhatsApp": "Open in WhatsApp",
+	pula: "skip",
+	"ignora sempre": "ignore forever",
+	"Arquivando…": "Archiving…",
+	"Tentar de novo": "Try again",
+	Próxima: "Next",
+	"Responda no WhatsApp. Arquivar só tira daqui quando o WhatsApp mostra a conversa arquivada.":
+		"Reply in WhatsApp. Archive leaves this list only once WhatsApp shows the chat archived.",
+	"Sem número: arquivar daqui não funciona. Arquive no WhatsApp; ela sai daqui na próxima leitura.":
+		"No number: archiving from here doesn't work. Archive it in WhatsApp; it leaves on the next read.",
 };

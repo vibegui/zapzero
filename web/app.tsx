@@ -11,7 +11,6 @@ import {
 	CheckCheck,
 	Clock3,
 	ExternalLink,
-	EyeOff,
 	Flame,
 	Hourglass,
 	Loader2,
@@ -19,6 +18,7 @@ import {
 	Newspaper,
 	Plug,
 	RefreshCw,
+	Scale,
 	SkipForward,
 	SlidersHorizontal,
 	Sparkles,
@@ -32,7 +32,6 @@ import {
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
-	useCallback,
 	useEffect,
 	useMemo,
 	useRef,
@@ -49,8 +48,7 @@ import {
 	type Item,
 	TOKEN,
 } from "./api.ts";
-import { lang, setLang, t, tf, tReason } from "./i18n.ts";
-import { emailsIn, fill, hasTime, type Slot, slots } from "./slots.ts";
+import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
 	urgente: Flame,
@@ -224,6 +222,17 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					<span className="flex-1 truncate">{t("Pendências")}</span>
 					<span className="text-xs tabular-nums text-faint">
 						{inbox?.proposals.filter((p) => p.status === "pending").length || ""}
+					</span>
+				</Link>
+				<Link
+					to="/decisoes"
+					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+				>
+					<Scale className="size-4" />
+					<span className="flex-1 truncate">{t("Decisões pendentes")}</span>
+					<span className="text-xs tabular-nums text-faint">
+						{inbox ? viewItems(inbox, { kind: "dec" }).items.length || "" : ""}
 					</span>
 				</Link>
 				{inbox?.categories
@@ -513,9 +522,20 @@ function Areas({ inbox }: { inbox?: Inbox }) {
 // ---- category: ranked list + focus -----------------------------------------------------------
 
 type Pick = { pk: number; lastPk: number };
-type Toast = { text: string; pk: number; lastPk: number; many?: Pick[] } | null;
+type Toast = {
+	text: string;
+	pk: number;
+	lastPk: number;
+	many?: Pick[];
+	/** an error stays until dismissed and offers no undo */
+	error?: boolean;
+	/** an archive done in WhatsApp: undo would only clear zapzero's note, not unarchive */
+	noUndo?: boolean;
+} | null;
+/** archiving a chat: the item stays in the list until WhatsApp shows it archived */
+type ArchState = { state: "pending" } | { state: "error"; why: string };
 
-type View = { kind: "cat"; id: CategoryId } | { kind: "area"; id: string };
+type View = { kind: "cat"; id: CategoryId } | { kind: "area"; id: string } | { kind: "dec" };
 /** where an area's items come from: everything that still needs the owner */
 const AREA_SOURCES: CategoryId[] = ["urgente", "semana", "antigas", "acompanhar"];
 
@@ -525,12 +545,28 @@ function viewItems(inbox: Inbox | undefined, view: View): { label: string; items
 		const c = inbox.categories.find((x) => x.id === view.id);
 		return { label: c?.label ?? "", items: c?.items ?? [] };
 	}
-	// urgent first, then the rest by score
-	const items = AREA_SOURCES.flatMap((k) =>
-		(inbox.categories.find((c) => c.id === k)?.items ?? []).filter((i) => i.area === view.id),
+	const sources = AREA_SOURCES.flatMap(
+		(k) => inbox.categories.find((c) => c.id === k)?.items ?? [],
 	);
-	return { label: inbox.areas.find((a) => a.id === view.id)?.label ?? view.id, items };
+	if (view.kind === "dec")
+		return { label: "Decisões pendentes", items: sources.filter((i) => i.brief?.decisao) };
+	// urgent first, then the rest by score
+	return {
+		label: inbox.areas.find((a) => a.id === view.id)?.label ?? view.id,
+		items: sources.filter((i) => i.area === view.id),
+	};
 }
+
+/** "14/12 18:02": the real date, next to the relative one */
+const when = (ms: number | null) =>
+	ms
+		? new Date(ms).toLocaleString(locale(), {
+				day: "2-digit",
+				month: "2-digit",
+				hour: "2-digit",
+				minute: "2-digit",
+			})
+		: "";
 
 export function Category({ view, pk }: { view: View; pk?: number }) {
 	const qc = useQueryClient();
@@ -546,19 +582,27 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	// narrow: no pk = the list; a pk = that chat's screen
 	const item = narrow && !pk ? undefined : items[idx];
 	const [toast, setToast] = useState<Toast>(null);
-	// the chat is read in WhatsApp Desktop, opened beside; the panel shows only the list and what to do
+	const [arch, setArch] = useState<Map<number, ArchState>>(new Map());
+	const setArchOf = (p: number, s: ArchState | null) =>
+		setArch((m) => {
+			const n = new Map(m);
+			s ? n.set(p, s) : n.delete(p);
+			return n;
+		});
+	// read when an archive finishes, seconds after the click: the list and the open chat may have moved
+	const now = useRef({ items, pk: item?.pk });
+	now.current = { items, pk: item?.pk };
+	// the chat is read in WhatsApp Desktop, opened beside; the panel shows what to decide
 	const openPk = item?.pk;
-	// after a reply WhatsApp holds the typed text: opening the next chat there would replace it before Enter
-	const keepWhatsApp = useRef(false);
 	useEffect(() => {
-		if (openPk && !keepWhatsApp.current) api.open(openPk, true).catch(() => {});
-		keepWhatsApp.current = false;
+		if (openPk) api.open(openPk, true).catch(() => {});
 	}, [openPk]);
 	// Limpeza: tick several, A clears them all (only zapzero's list; lastPk 0 = a chat with no synced message)
 	const bulk = view.kind === "cat" && view.id === "limpeza";
+	const viewId = view.kind === "dec" ? "dec" : view.id;
 	const [picked, setPicked] = useState<Set<number>>(new Set());
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new view starts with nothing ticked
-	useEffect(() => setPicked(new Set()), [view.id]);
+	useEffect(() => setPicked(new Set()), [viewId]);
 	const toggle = (p: number) =>
 		setPicked((s) => {
 			const n = new Set(s);
@@ -588,7 +632,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		onSettled: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
 	});
 	const undoToast = () => {
-		if (!toast) return;
+		if (!toast || toast.error || toast.noUndo) return;
 		if (toast.many)
 			api.undoMany({ items: toast.many }).then(() => {
 				setToast(null);
@@ -597,78 +641,95 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		else undo.mutate({ pk: toast.pk, lastPk: toast.lastPk });
 	};
 
-	const select = useCallback(
-		(p: number | undefined) =>
-			view.kind === "cat"
+	const select = (p: number | undefined) =>
+		view.kind === "cat"
+			? navigate({
+					to: "/c/$cat",
+					params: { cat: view.id },
+					search: p ? { pk: p } : {},
+					replace: true,
+				})
+			: view.kind === "area"
 				? navigate({
-						to: "/c/$cat",
-						params: { cat: view.id },
-						search: p ? { pk: p } : {},
-						replace: true,
-					})
-				: navigate({
 						to: "/a/$area",
 						params: { area: view.id },
 						search: p ? { pk: p } : {},
 						replace: true,
-					}),
-		[view.kind, view.id, navigate],
-	);
+					})
+				: navigate({ to: "/decisoes", search: p ? { pk: p } : {}, replace: true });
 	const move = (d: number) => {
 		const n = items[Math.min(items.length - 1, Math.max(0, idx + d))];
 		if (n) select(n.pk);
+	};
+	/** drop a chat from the list and, when it was the open one, go to the next */
+	const leave = (p: number) => {
+		const list = now.current.items;
+		const i = list.findIndex((x) => x.pk === p);
+		const next = list[i + 1] ?? list[i - 1];
+		// a 30 s poll already in flight would land after this and put the chat back
+		void qc.cancelQueries({ queryKey: ["inbox"] });
+		qc.setQueryData<Inbox>(
+			["inbox"],
+			(old) =>
+				old && {
+					...old,
+					categories: old.categories.map((c) => ({
+						...c,
+						items: c.items.filter((x) => x.pk !== p),
+					})),
+				},
+		);
+		// narrow: back to the list; wide: on to the next one
+		if (p === now.current.pk) select(narrow ? undefined : next?.pk);
 	};
 
 	const decide = useMutation({
 		mutationFn: api.decide,
 		onMutate: (b) => {
-			// optimistic: drop it from the list and move to the next one
-			const next = items[idx + 1] ?? items[idx - 1];
-			// a 30 s poll already in flight would land after this and put the chat back
-			void qc.cancelQueries({ queryKey: ["inbox"] });
-			if (b.kind === "reply") keepWhatsApp.current = true;
-			qc.setQueryData<Inbox>(
-				["inbox"],
-				(old) =>
-					old && {
-						...old,
-						categories: old.categories.map((c) => ({
-							...c,
-							items: c.items.filter((i) => i.pk !== b.pk),
-						})),
-					},
-			);
-			// archiving another row from the list keeps the current chat
-			// narrow: back to the list; wide: on to the next one
-			if (b.pk === item?.pk) select(narrow ? undefined : next?.pk);
-			// the name, read before the item leaves the list
-			return { name: items.find((i) => i.pk === b.pk)?.name ?? "" };
+			const name = items.find((i) => i.pk === b.pk)?.name ?? "";
+			// archive: stays until WhatsApp confirms. The rest only touch zapzero's list: they leave at once.
+			if (b.kind === "archive") setArchOf(b.pk, { state: "pending" });
+			else leave(b.pk);
+			return { name };
 		},
 		onSuccess: (r, b, ctx) => {
 			const name = ctx?.name ?? "";
+			if (b.kind === "archive") {
+				setArchOf(b.pk, null);
+				leave(b.pk);
+				setToast({
+					text: tf("{name}: arquivada no WhatsApp (conferido)", { name }),
+					pk: b.pk,
+					lastPk: b.lastPk,
+					noUndo: true,
+				});
+				return;
+			}
 			const text =
-				b.kind === "reply"
-					? r.via === "whatsapp"
-						? tf("Aberto no WhatsApp: aperte Enter lá para enviar a {name}; depois eu arquivo", {
-								name,
-							})
-						: tf("Texto copiado: cole na conversa com {name}", { name })
-					: b.kind === "archive"
-						? r.archived === "ARCHIVED" || r.archived === null
-							? tf("{name}: arquivada no WhatsApp", { name })
-							: tf("{name}: saiu daqui, mas não arquivei no WhatsApp ({why})", {
-									name,
-									why: r.archived.replace(/^(SKIP|ERR) /, ""),
-								})
-						: b.kind === "ignore"
-							? tf("{name}: ignorada para sempre", { name })
-							: b.kind === "done"
-								? tf("{name}: resolvida", { name })
-								: tf("{name}: pulada até chegar mensagem nova", { name });
+				b.kind === "ignore"
+					? tf("{name}: ignorada para sempre", { name })
+					: b.kind === "done"
+						? tf("{name}: resolvida", { name })
+						: tf("{name}: pulada até chegar mensagem nova", { name });
 			setToast({
 				text: r.event ? `${text} · ${t("criando o evento no seu calendário")}` : text,
 				pk: b.pk,
 				lastPk: b.kind === "ignore" ? 0 : b.lastPk,
+			});
+		},
+		onError: (e, b, ctx) => {
+			const why = (e as Error).message;
+			// the box already says it wasn't archived: keep only the reason
+			if (b.kind === "archive") {
+				setArchOf(b.pk, { state: "error", why: why.replace(/^não arquivou no WhatsApp: /, "") });
+				// the open chat shows the error in its own box; a toast is for a row archived from the list
+				if (b.pk === now.current.pk) return;
+			}
+			setToast({
+				text: tf("{name}: {why}", { name: ctx?.name ?? "", why }),
+				pk: b.pk,
+				lastPk: b.lastPk,
+				error: true,
 			});
 		},
 		onSettled: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
@@ -681,20 +742,24 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 		},
 	});
 
-	const act = (kind: DecisionKind, text?: string, event?: boolean, invite?: string[]) => {
+	const archive = (i: Item | undefined) => {
+		if (!i?.lastPk || arch.get(i.pk)?.state === "pending") return;
+		decide.mutate({ pk: i.pk, lastPk: i.lastPk, kind: "archive" });
+	};
+	const act = (kind: DecisionKind, event?: boolean) => {
 		if (!item?.lastPk) return;
-		// reply = reply + archive: the server archives once the owner's Enter shows up in WhatsApp
-		const archive = kind === "reply" && !item.group;
-		decide.mutate({ pk: item.pk, lastPk: item.lastPk, kind, text, event, invite, archive });
+		if (kind === "archive") return archive(item);
+		decide.mutate({ pk: item.pk, lastPk: item.lastPk, kind, event });
 	};
 
 	useEffect(() => {
 		if (!toast) return;
-		const t = setTimeout(() => setToast(null), 8000);
+		// an error lasts longer; the failed row stays red in the list either way
+		const t = setTimeout(() => setToast(null), toast.error ? 20_000 : 8000);
 		return () => clearTimeout(t);
 	}, [toast]);
 
-	// keyboard: the whole point is YES YES YES
+	// keyboard: open, archive, next
 	const focusRef = useRef<FocusHandle>(null);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -711,12 +776,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				arrowdown: () => move(1),
 				k: () => move(-1),
 				arrowup: () => move(-1),
-				y: () => focusRef.current?.reply(),
-				enter: () => focusRef.current?.reply(),
-				e: () => focusRef.current?.edit(),
-				c: () => focusRef.current?.toggleEvent(),
 				"/": () => document.querySelector<HTMLInputElement>("[data-search]")?.focus(),
-				r: () => focusRef.current?.redraft(),
 				d: () => (focusRef.current ? focusRef.current.done() : act("done")),
 				a: () => (picked.size ? many.mutate("archive") : act("archive")),
 				x: () => bulk && item && toggle(item.pk),
@@ -724,12 +784,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				i: () => act("ignore"),
 				o: () => item && api.open(item.pk),
 				z: undoToast,
+				escape: () => toast?.error && setToast(null),
 			};
-			// 1–9: pick that choice in the draft's first open [slot]
-			if (/^[1-9]$/.test(k) && focusRef.current?.pick(Number(k) - 1)) {
-				e.preventDefault();
-				return;
-			}
 			if (run[k]) {
 				e.preventDefault();
 				run[k]();
@@ -745,7 +801,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 			<section
 				className={clsx(
 					"shrink-0 flex-col border-r border-line bg-panel",
-					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[280px]",
+					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[300px]",
 				)}
 			>
 				<header className="flex items-baseline justify-between px-5 pt-5 pb-3">
@@ -782,69 +838,91 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 					</div>
 				)}
 				<ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-					{items.map((i) => (
-						<li key={i.pk} className="flex items-start gap-1">
-							{bulk && (
-								<input
-									type="checkbox"
-									aria-label={tf("Marcar {name}", { name: i.name })}
-									checked={picked.has(i.pk)}
-									onChange={() => toggle(i.pk)}
-									className="mt-3.5 ml-2 size-3.5 shrink-0 accent-[var(--accent)]"
-								/>
-							)}
-							<button
-								type="button"
-								onClick={() => select(i.pk)}
-								className={clsx(
-									"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
-									i.pk === item?.pk ? "bg-accent-soft" : "hover:bg-sunken",
+					{items.map((i) => {
+						const a = arch.get(i.pk);
+						// what is left to do, not the last message; the last message only when there is no brief
+						const line =
+							view.kind === "dec"
+								? i.brief?.decisao
+								: i.brief?.pendente || i.brief?.pedido || t(i.preview);
+						return (
+							<li key={i.pk} className="flex items-start gap-1">
+								{bulk && (
+									<input
+										type="checkbox"
+										aria-label={tf("Marcar {name}", { name: i.name })}
+										checked={picked.has(i.pk)}
+										onChange={() => toggle(i.pk)}
+										className="mt-3.5 ml-2 size-3.5 shrink-0 accent-[var(--accent)]"
+									/>
 								)}
-							>
-								<div className="flex items-center gap-2">
-									<span className="flex-1 truncate text-sm font-medium">{i.name}</span>
-									{i.unread > 0 && (
-										<span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-ink tabular-nums">
-											{i.unread}
-										</span>
-									)}
-									<span className="text-[11px] tabular-nums text-faint">
-										{ago(i.waitingSince ?? i.lastAt)}
-									</span>
-								</div>
-								<div className="mt-0.5 truncate text-[13px] text-muted">{t(i.preview)}</div>
-								<div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
-									{areaLabel(i.area) && (
-										<span
-											className="tag rounded px-1.5 py-px"
-											style={tagStyle(inbox.data?.areas, i.area)}
-										>
-											{areaLabel(i.area)}
-										</span>
-									)}
-									<span className="truncate">{tReason(i.reason)}</span>
-									{i.draft && (
-										<span className="inline-flex items-center gap-0.5 text-accent">
-											<Sparkles className="size-3" /> {t("rascunho")}
-										</span>
-									)}
-								</div>
-							</button>
-							{i.lastPk != null && (
 								<button
 									type="button"
-									title={t("Arquivar")}
-									aria-label={tf("Arquivar {name}", { name: i.name })}
-									onClick={() =>
-										decide.mutate({ pk: i.pk, lastPk: i.lastPk ?? 0, kind: "archive" })
-									}
-									className="mt-2 shrink-0 rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink"
+									onClick={() => select(i.pk)}
+									className={clsx(
+										"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
+										i.pk === item?.pk ? "bg-accent-soft" : "hover:bg-sunken",
+										a?.state === "error" && "ring-1 ring-hot/60",
+									)}
 								>
-									<Archive className="size-3.5" />
+									<div className="flex items-center gap-2">
+										<span className="flex-1 truncate text-sm font-medium">{i.name}</span>
+										{i.unread > 0 && (
+											<span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-ink tabular-nums">
+												{i.unread}
+											</span>
+										)}
+										<span className="text-[11px] tabular-nums text-faint">
+											{ago(i.firstInAt ?? i.waitingSince ?? i.lastAt)}
+										</span>
+									</div>
+									<div className="mt-0.5 line-clamp-2 text-[13px] text-muted">{line}</div>
+									{view.kind === "dec" && i.brief?.em_jogo && (
+										<div className="mt-0.5 line-clamp-1 text-[12px] text-warn">
+											{t("Em jogo:")} {i.brief.em_jogo}
+										</div>
+									)}
+									<div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
+										{areaLabel(i.area) && (
+											<span
+												className="tag rounded px-1.5 py-px"
+												style={tagStyle(inbox.data?.areas, i.area)}
+											>
+												{areaLabel(i.area)}
+											</span>
+										)}
+										<span className="truncate">{tReason(i.reason)}</span>
+									</div>
+									{a?.state === "pending" && (
+										<div className="mt-1 flex items-center gap-1 text-[11px] text-accent">
+											<Loader2 className="size-3 animate-spin" /> {t("arquivando no WhatsApp…")}
+										</div>
+									)}
+									{a?.state === "error" && (
+										<div className="mt-1 line-clamp-2 text-[11px] text-hot">
+											{t("Não arquivou:")} {a.why}
+										</div>
+									)}
 								</button>
-							)}
-						</li>
-					))}
+								{i.lastPk != null && (
+									<button
+										type="button"
+										title={t("Arquivar")}
+										aria-label={tf("Arquivar {name}", { name: i.name })}
+										disabled={a?.state === "pending"}
+										onClick={() => archive(i)}
+										className="mt-2 shrink-0 rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink"
+									>
+										{a?.state === "pending" ? (
+											<Loader2 className="size-3.5 animate-spin" />
+										) : (
+											<Archive className="size-3.5" />
+										)}
+									</button>
+								)}
+							</li>
+						);
+					})}
 					{items.length === 0 && (
 						<li className="px-3 py-10 text-center text-sm text-faint">{t("Zerado. 🎉")}</li>
 					)}
@@ -854,13 +932,14 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 				className={clsx("relative min-w-0 flex-1 flex-col", narrow && !item ? "hidden" : "flex")}
 			>
 				{item ? (
-					<Focus
-						// a new draft (R, or an agent writing one) resets the editor
-						key={`${item.pk}:${item.lastPk}:${item.draft ?? ""}`}
+					<Review
+						key={`${item.pk}:${item.lastPk}`}
 						item={item}
 						areaLabel={areaLabel(item.area)}
 						position={tf("{a} de {b}", { a: idx + 1, b: items.length })}
+						arch={arch.get(item.pk)}
 						act={act}
+						next={idx < items.length - 1 ? () => move(1) : undefined}
 						handle={focusRef}
 						back={narrow ? () => select(undefined) : undefined}
 					/>
@@ -868,16 +947,41 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 					<Blank title={t("Nada aqui")}>{t("Escolha outra categoria.")}</Blank>
 				)}
 				{toast && (
-					<div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4">
-						<div className="pointer-events-auto flex items-center gap-3 rounded-xl bg-ink px-4 py-2.5 text-sm text-bg shadow-lg">
+					<div
+						className={clsx(
+							"pointer-events-none absolute inset-x-0 flex justify-center px-4",
+							// an error stays: at the top, where it doesn't hide the buttons
+							toast.error ? "top-20" : "bottom-5",
+						)}
+					>
+						<div
+							role={toast.error ? "alert" : "status"}
+							className={clsx(
+								"pointer-events-auto flex max-w-2xl items-center gap-3 rounded-xl px-4 py-2.5 text-sm shadow-lg",
+								toast.error ? "bg-hot text-white" : "bg-ink text-bg",
+							)}
+						>
 							<span>{toast.text}</span>
-							<button
-								type="button"
-								onClick={undoToast}
-								className="inline-flex items-center gap-1 font-medium opacity-80 hover:opacity-100"
-							>
-								<Undo2 className="size-3.5" /> {t("desfazer")} <kbd>Z</kbd>
-							</button>
+							{toast.error ? (
+								<button
+									type="button"
+									aria-label={t("Fechar")}
+									onClick={() => setToast(null)}
+									className="opacity-80 hover:opacity-100"
+								>
+									<X className="size-4" />
+								</button>
+							) : (
+								!toast.noUndo && (
+									<button
+										type="button"
+										onClick={undoToast}
+										className="inline-flex items-center gap-1 font-medium opacity-80 hover:opacity-100"
+									>
+										<Undo2 className="size-3.5" /> {t("desfazer")} <kbd>Z</kbd>
+									</button>
+								)
+							)}
 						</div>
 					</div>
 				)}
@@ -886,123 +990,79 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	);
 }
 
-function Focus({
+const TOM: Record<string, string> = {
+	produtiva: "produtiva",
+	incompleta: "incompleta",
+	resignada: "resignada",
+	cinica: "cínica",
+	sem_sinal: "sem sinal",
+};
+
+/** Pulso's rule: a tone is a reading, never a fact. Weak or absent signal says so. */
+function toneText(tom: Item["tom"]) {
+	if (!tom) return { weak: true, text: t("Sem leitura de tom ainda (sai na próxima triagem).") };
+	const pct = Math.round(tom.p * 100);
+	if (tom.label === "sem_sinal")
+		return { weak: true, text: t("Evidência insuficiente para dizer o tom.") };
+	if (tom.p < 0.5)
+		return {
+			weak: true,
+			text: tf("Evidência insuficiente para dizer o tom (palpite fraco: {tom}, {p}%).", {
+				tom: t(TOM[tom.label] ?? tom.label),
+				p: pct,
+			}),
+		};
+	return {
+		weak: false,
+		text: tf("Provavelmente {tom} ({p}%)", { tom: t(TOM[tom.label] ?? tom.label), p: pct }),
+	};
+}
+
+function Field({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
+	return (
+		<div>
+			<div className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+				{t(title)}
+				{hint && <span className="ml-1 normal-case tracking-normal">· {t(hint)}</span>}
+			</div>
+			<div className="text-[14px] leading-relaxed text-ink">{children}</div>
+		</div>
+	);
+}
+const Missing = ({ children }: { children: string }) => (
+	<span className="text-faint">{t(children)}</span>
+);
+
+function Review({
 	item,
 	areaLabel,
 	position,
+	arch,
 	act,
+	next,
 	handle,
 	back,
 }: {
 	item: Item;
 	areaLabel?: string;
 	position: string;
-	act: (kind: DecisionKind, text?: string, event?: boolean, invite?: string[]) => void;
+	arch?: ArchState;
+	act: (kind: DecisionKind, event?: boolean) => void;
+	/** the next chat in the list; undefined on the last one */
+	next?: () => void;
 	handle: RefObject<FocusHandle | null>;
 	/** narrow window: back to the list */
 	back?: () => void;
 }) {
-	const chat = useQuery({
-		queryKey: ["chat", item.pk, item.lastPk],
-		queryFn: () => api.chat(item.pk),
-	});
-	const [text, setText] = useState(item.draft ?? "");
 	const calendar = useInbox().data?.calendar ?? false;
 	const [eventOn, setEventOn] = useState(true);
-	// a call agreed earlier in the chat (pending invite) is offered whatever the reply says
+	// a call agreed earlier in the chat (pending invite): resolving it also books the call
 	const pendingCall = calendar && item.invite != null;
-	const offersEvent = pendingCall || (calendar && !item.group && hasTime(text));
-	// the other person shared an e-mail for the call: invite it (they see it before Y, and can untick)
-	// …or the base already knows it (Contacts, the e-mail screen, an earlier chat)
-	const known = useQuery({
-		queryKey: ["emails", item.pk],
-		queryFn: () => api.emailsOf(item.pk),
-		enabled: calendar && !item.group,
-	});
-	const emails = useMemo(
-		() => [
-			...new Set([
-				...emailsIn(
-					(chat.data ?? [])
-						.filter((m) => !m.mine)
-						.slice(-15)
-						.map((m) => m.text),
-				),
-				...(known.data ?? []),
-			]),
-		],
-		[chat.data, known.data],
-	);
-	const [inviteOn, setInviteOn] = useState(true);
-	// an event already created for this chat: when the person sends their e-mail afterwards, offer the invite
-	const ev = useQuery({
-		queryKey: ["event", item.pk],
-		queryFn: () => api.event(item.pk),
-		enabled: calendar && !item.group,
-	});
-	const newGuests = emails.filter((e) => ev.data && !ev.data.guests.includes(e));
-	const asksEmail = /e-?mail/i.test(text);
-	const box = useRef<HTMLTextAreaElement>(null);
-	const redraft = useMutation({
-		mutationFn: () => api.draft(item.pk),
-		onSuccess: (r) => setText(r.text),
-	});
-	const cleanup = item.category === "limpeza";
-	// the draft's [choices] as a form: when the last one is answered, the message is rewritten around them
-	const form = useRef<{ template: string; picks: { slot: string; value: string }[] } | null>(null);
-	const compose = useMutation({
-		mutationFn: (f: NonNullable<typeof form.current>) => api.compose(item.pk, f),
-		onSuccess: (r) => {
-			form.current = null;
-			setText(r.text);
-		},
-	});
-	const fillSlot = (s: Slot, value: string) => {
-		form.current ??= { template: text, picks: [] };
-		form.current.picks.push({ slot: text.slice(s.start + 1, s.end - 1), value });
-		const next = fill(text, s, value);
-		setText(next);
-		if (slots(next).length === 0) compose.mutate(form.current);
-	};
-
-	const reply = () => {
-		const el = box.current;
-		if (!text.trim() || compose.isPending) {
-			el?.focus();
-			return;
-		}
-		// a [slot] is a decision the draft left to the owner: go fill it instead of sending it
-		if (open.length) {
-			document.querySelector<HTMLInputElement>("[data-slot-input]")?.focus();
-			return;
-		}
-		act(
-			"reply",
-			text.trim(),
-			offersEvent && eventOn,
-			offersEvent && eventOn && inviteOn ? emails : [],
-		);
-	};
-	const open = slots(text);
-	const done = () => act("done", undefined, pendingCall && eventOn);
-	handle.current = {
-		reply,
-		toggleEvent: () => offersEvent && setEventOn((v) => !v),
-		done,
-		pick: (i) => {
-			const s = open[0];
-			if (!s?.options[i]) return false;
-			fillSlot(s, s.options[i]);
-			return true;
-		},
-		edit: () => {
-			const el = box.current;
-			if (!el) return;
-			el.focus();
-			el.setSelectionRange(el.value.length, el.value.length);
-		},
-		redraft: () => redraft.mutate(),
-	};
+	const done = () => act("done", pendingCall && eventOn);
+	handle.current = { done };
+	const b = item.brief;
+	const tone = toneText(item.tom);
+	const archiving = arch?.state === "pending";
 
 	return (
 		<>
@@ -1021,82 +1081,122 @@ function Focus({
 					<div className="truncate text-[15px] font-semibold tracking-tight">{item.name}</div>
 					<div className="truncate text-xs text-muted">
 						{areaLabel ? `${areaLabel} · ` : ""}
-						{tReason(item.reason)}
-						{item.waitingSince ? ` · ${tf("esperando há {t}", { t: ago(item.waitingSince) })}` : ""}
+						{tf("última mensagem {d}", { d: when(item.lastAt) })}
+						{item.firstInAt
+							? ` · ${tf("esperando desde {d} ({t})", { d: when(item.firstInAt), t: ago(item.firstInAt) })}`
+							: ""}
 						{item.phone && !item.name.includes(item.phone) ? ` · +${item.phone}` : ""}
 					</div>
 				</div>
-				<Btn onClick={() => api.open(item.pk)} k="O">
-					<ExternalLink className="size-4" />{" "}
-					<span className="max-md:hidden">{t("Ir para conversa")}</span>
-				</Btn>
 				<span className="text-xs tabular-nums text-faint max-md:hidden">{position}</span>
 			</header>
 
-			<div className="bg-panel px-6 pt-4 text-[13px] text-muted">
-				{t("A conversa está aberta no WhatsApp, ao lado. Aqui só o que fazer.")}{" "}
-				<span className="text-faint">
-					{item.phone ? "" : t("(sem número: procure a conversa lá)")}
-				</span>
-			</div>
-			<footer className="min-h-0 flex-1 overflow-y-auto border-line bg-panel px-6 py-4">
-				{!cleanup && (
-					<div className="mx-auto max-w-3xl">
-						{ev.data &&
-							ev.data.guests.length > 0 &&
-							newGuests.length === 0 &&
-							emails.length > 0 && (
-								<div className="mb-2 flex items-center gap-1.5 text-[12px] text-accent">
-									<CalendarDays className="size-3.5" /> {ev.data.guests.join(", ")}{" "}
-									{t("no convite de")} {ev.data.when}
+			<div className="min-h-0 flex-1 overflow-y-auto bg-panel px-6 py-5">
+				<div className="mx-auto max-w-3xl space-y-5">
+					{arch?.state === "error" && (
+						<div
+							role="alert"
+							className="rounded-xl border border-hot/50 bg-hot/5 px-4 py-3 text-[13px] text-hot"
+						>
+							<div className="font-medium">
+								{t("Não arquivou no WhatsApp. A conversa continua aqui.")}
+							</div>
+							<div className="mt-0.5">{arch.why}</div>
+						</div>
+					)}
+					<Field title="Por que está aqui">
+						<div className="font-medium">{tReason(item.reason) || t("sem triagem ainda")}</div>
+						{item.motivos.length > 0 && (
+							<div className="mt-1.5 flex flex-wrap gap-1.5">
+								{item.motivos.map((m) => (
+									<span
+										key={m.texto}
+										title={m.fato ? t("lido na conversa") : t("inferência da triagem")}
+										className={clsx(
+											"rounded-md px-2 py-0.5 text-[12px]",
+											m.fato
+												? "border border-line text-muted"
+												: "border border-dashed border-line text-faint italic",
+										)}
+									>
+										{m.texto}
+									</span>
+								))}
+							</div>
+						)}
+						{item.motivos.length > 0 && (
+							<div className="mt-1 text-[11px] text-faint">
+								{t("Borda contínua: lido na conversa. Tracejada: inferência.")}
+							</div>
+						)}
+					</Field>
+
+					{b ? (
+						<>
+							{b.evidencia === "insuficiente" && (
+								<div className="rounded-xl border border-warn/40 bg-warn/5 px-4 py-2.5 text-[13px] text-warn">
+									{t(
+										"Evidência insuficiente: as mensagens que o Mac tem não bastam para entender o assunto. Leia no WhatsApp.",
+									)}
 								</div>
 							)}
-						{open.length > 0 && <SlotBar slots={open} onFill={fillSlot} />}
-						{compose.isPending && (
-							<div className="mb-2 flex items-center gap-1.5 text-[12px] text-accent">
-								<Loader2 className="size-3.5 animate-spin" />{" "}
-								{t("reescrevendo com o que você escolheu, no seu tom…")}
-							</div>
-						)}
-						{compose.isError && (
-							<div className="mb-2 text-[12px] text-hot">
-								{tf("Não deu pra reescrever ({e}); o texto ficou com as escolhas coladas.", {
-									e: (compose.error as Error).message,
-								})}
-							</div>
-						)}
-						<div className="relative">
-							<textarea
-								ref={box}
-								value={text}
-								onChange={(e) => setText(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Escape") e.currentTarget.blur();
-									if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-										e.preventDefault();
-										reply();
-									}
-								}}
-								placeholder={
-									item.draft
-										? ""
-										: item.triaged
-											? t("Sem rascunho: escreva, ou R para gerar")
-											: t("Escreva a resposta")
-								}
-								className="max-h-72 min-h-24 w-full resize-none rounded-xl [field-sizing:content] border border-line bg-bg px-4 py-3 text-[14px] leading-relaxed outline-none focus:border-accent"
-							/>
-							{redraft.isPending && (
-								<Loader2 className="absolute top-3 right-3 size-4 animate-spin text-faint" />
+							{b.decisao && (
+								<div className="rounded-xl border border-accent/40 bg-accent-soft px-4 py-3">
+									<div className="text-[11px] font-medium tracking-wide text-accent uppercase">
+										{t("Você decide")}
+									</div>
+									<div className="mt-0.5 text-[15px] font-medium">{b.decisao}</div>
+									<div className="mt-1 text-[13px] text-muted">
+										{t("Em jogo:")} {b.em_jogo || <Missing>a conversa não diz</Missing>}
+									</div>
+								</div>
 							)}
-						</div>
-						{redraft.error && (
-							<div className="mt-1 text-xs text-hot">{(redraft.error as Error).message}</div>
-						)}
-					</div>
-				)}
-				{!cleanup && pendingCall && item.invite && (
-					<label className="mx-auto mt-2 flex max-w-3xl cursor-pointer items-start gap-2 text-[13px] text-muted">
+							<Field title="Contexto">
+								{b.contexto || <Missing>A conversa não mostra quem é nem o histórico.</Missing>}
+							</Field>
+							<Field title="O que pediu">{b.pedido || <Missing>Nada explícito.</Missing>}</Field>
+							<Field title="O que falta você responder">
+								{b.pendente || <Missing>Nada pendente.</Missing>}
+							</Field>
+						</>
+					) : (
+						<Field title="Resumo">
+							<Missing>
+								Ainda sem resumo para a última mensagem: sai no próximo refresh. Abaixo, a última
+								mensagem como está.
+							</Missing>
+							<div className="mt-2 rounded-xl border border-line bg-bg px-4 py-2.5 text-[13px] text-muted">
+								<span className="text-faint">
+									{tf("última mensagem, {d}:", { d: when(item.lastAt) })}
+								</span>{" "}
+								{t(item.preview)}
+							</div>
+						</Field>
+					)}
+
+					<Field title="Tom" hint="inferência">
+						<span className={clsx(tone.weak && "text-faint")}>{tone.text}</span>
+					</Field>
+					{b && b.sinais.length > 0 && (
+						<Field title="Sinais observados" hint="o que sustenta a leitura">
+							<ul className="list-disc space-y-0.5 pl-5 text-[13px] text-muted">
+								{b.sinais.map((s) => (
+									<li key={s}>{s}</li>
+								))}
+							</ul>
+						</Field>
+					)}
+					{b?.proximo && (
+						<Field title="Próximo passo" hint="sugestão">
+							{b.proximo}
+						</Field>
+					)}
+				</div>
+			</div>
+
+			<footer className="border-t border-line bg-panel px-6 py-3">
+				{pendingCall && item.invite && (
+					<label className="mx-auto mb-2 flex max-w-3xl cursor-pointer items-start gap-2 text-[13px] text-muted">
 						<input
 							type="checkbox"
 							checked={eventOn}
@@ -1105,105 +1205,53 @@ function Focus({
 						/>
 						<CalendarDays className="mt-0.5 size-3.5 shrink-0" />
 						<span>
-							{t("Ao responder ou resolver, garantir a call no calendário com")}{" "}
-							<span className="text-ink">{item.invite.email}</span> <kbd>C</kbd>
-							<span className="block line-clamp-1 text-[12px] text-faint">
-								{tf("você combinou: «{agreed}» · seu Claude acha o evento ou cria, e convida", {
-									agreed: item.invite.agreed,
-								})}
-							</span>
+							{t("Ao resolver, garantir a call no calendário com")}{" "}
+							<span className="text-ink">{item.invite.email}</span>
 						</span>
 					</label>
 				)}
-				{!cleanup && offersEvent && !pendingCall && (
-					<label className="mx-auto mt-2 flex max-w-3xl cursor-pointer items-center gap-2 text-[13px] text-muted">
-						<input
-							type="checkbox"
-							checked={eventOn}
-							onChange={(e) => setEventOn(e.target.checked)}
-							className="accent-accent"
-						/>
-						<CalendarDays className="size-3.5" />
-						{t("Ao responder, criar o evento no meu calendário")} <kbd>C</kbd>
-						<span className="text-faint">
-							{t("· seu Claude cria")}
-							{emails.length && inviteOn ? "" : t(", só na sua agenda, sem convidados")}
-						</span>
-					</label>
-				)}
-				{!cleanup &&
-					offersEvent &&
-					!pendingCall &&
-					eventOn &&
-					emails.length === 0 &&
-					!asksEmail && (
-						<div className="mx-auto mt-1 max-w-3xl pl-6">
-							<button
-								type="button"
-								onClick={() =>
-									setText(`${text.trimEnd()} ${t("Me passa seu e-mail que te mando o convite?")}`)
-								}
-								className="rounded-lg border border-line px-2 py-0.5 text-[12px] text-muted hover:border-accent hover:text-ink"
-							>
-								{t("+ pedir o e-mail dele pro convite")}
-							</button>
-						</div>
-					)}
-				{!cleanup && offersEvent && !pendingCall && eventOn && emails.length > 0 && (
-					<label className="mx-auto mt-1 flex max-w-3xl cursor-pointer items-center gap-2 pl-6 text-[13px] text-muted">
-						<input
-							type="checkbox"
-							checked={inviteOn}
-							onChange={(e) => setInviteOn(e.target.checked)}
-							className="accent-accent"
-						/>
-						{t("convidar")} <span className="text-ink">{emails.join(", ")}</span>
-						<span className="text-faint">{t("· recebe o convite do Google por e-mail")}</span>
-					</label>
-				)}
-				<div className="mx-auto mt-3 flex max-w-3xl flex-wrap items-center gap-2">
-					{!cleanup && (
-						<Btn primary onClick={reply} k="Y">
-							<MessageCircleReply className="size-4" /> {t("Responder no WhatsApp")}
-						</Btn>
-					)}
-					{cleanup && (
-						<Btn primary onClick={() => act("archive")} k="A">
-							<Archive className="size-4" /> {t("Arquivar")}
-						</Btn>
-					)}
-					{!cleanup && !item.group && (
-						<Btn onClick={() => redraft.mutate()} k="R">
-							<Sparkles className="size-3.5" /> {t("Novo rascunho")}
+				<div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
+					<Btn onClick={() => api.open(item.pk)} k="O">
+						<ExternalLink className="size-4" /> {t("Abrir no WhatsApp")}
+					</Btn>
+					<Btn primary onClick={() => act("archive")} k="A" disabled={archiving}>
+						{archiving ? (
+							<>
+								<Loader2 className="size-4 animate-spin" /> {t("Arquivando…")}
+							</>
+						) : (
+							<>
+								<Archive className="size-4" />{" "}
+								{arch?.state === "error" ? t("Tentar de novo") : t("Arquivar")}
+							</>
+						)}
+					</Btn>
+					{next && (
+						<Btn onClick={next} k="J">
+							<SkipForward className="size-3.5" /> {t("Próxima")}
 						</Btn>
 					)}
 					<div className="flex-1" />
-					<Btn onClick={done} k="D">
-						<CheckCheck className="size-3.5" /> {t("Resolvida")}
+					<Btn onClick={done} k="D" quiet>
+						{t("Resolvida")}
 					</Btn>
-					{!cleanup && (
-						<Btn onClick={() => act("archive")} k="A">
-							<Archive className="size-3.5" /> {t("Arquivar")}
-						</Btn>
-					)}
-					<Btn onClick={() => act("skip")} k="S">
-						<SkipForward className="size-3.5" /> {t("Pular")}
+					<Btn onClick={() => act("skip")} k="S" quiet>
+						{t("Pular")}
 					</Btn>
-					<Btn onClick={() => act("ignore")} k="I">
-						<EyeOff className="size-3.5" /> {t("Ignorar sempre")}
+					<Btn onClick={() => act("ignore")} k="I" quiet>
+						{t("Ignorar sempre")}
 					</Btn>
 				</div>
 				<div className="mx-auto mt-2 max-w-3xl text-[11px] text-faint">
-					{cleanup
+					{item.phone
 						? t(
-								"Arquivar tira daqui e arquiva no WhatsApp (abre a conversa e clica em Arquivar lá).",
+								"Responda no WhatsApp. Arquivar só tira daqui quando o WhatsApp mostra a conversa arquivada.",
 							)
 						: t(
-								"Responder abre a conversa no WhatsApp com o texto escrito. Só sai quando você aperta Enter lá.",
+								"Sem número: arquivar daqui não funciona. Arquive no WhatsApp; ela sai daqui na próxima leitura.",
 							)}{" "}
-					<kbd>E</kbd> {t("edita")} · <kbd>1</kbd>–<kbd>9</kbd> {t("escolhe o que falta")} ·{" "}
-					<kbd>J</kbd>/<kbd>K</kbd> {t("navega")} · <kbd>O</kbd> {t("abre a conversa")} ·{" "}
-					<kbd>⌘↵</kbd> {t("responde editando")}
+					<kbd>D</kbd> {t("resolvida")} · <kbd>S</kbd> {t("pula")} · <kbd>I</kbd>{" "}
+					{t("ignora sempre")}
 				</div>
 			</footer>
 		</>
@@ -1211,88 +1259,42 @@ function Focus({
 }
 
 type FocusHandle = {
-	reply: () => void;
-	edit: () => void;
-	redraft: () => void;
-	toggleEvent: () => void;
-	/** resolve; also schedules a pending call when its toggle is on */
+	/** resolve; also books a pending call when its toggle is on */
 	done: () => void;
-	/** fill the first open slot with its i-th choice; false when there is none */
-	pick: (i: number) => boolean;
 };
-
-/** What the draft left for the owner to decide, one row per [slot]: click a choice or type one. */
-function SlotBar({
-	slots: list,
-	onFill,
-}: {
-	slots: ReturnType<typeof slots>;
-	onFill: (s: ReturnType<typeof slots>[number], v: string) => void;
-}) {
-	return (
-		<div className="mb-2 space-y-2 rounded-xl border border-warn/40 bg-warn/5 p-3">
-			<div className="text-[11px] font-medium text-warn">
-				{list.length > 1
-					? tf("Falta você decidir {n} coisas", { n: list.length })
-					: t("Falta você decidir uma coisa")}
-			</div>
-			{list.map((s, i) => (
-				<div key={s.start} className="flex flex-wrap items-center gap-1.5">
-					{s.hint && <span className="text-[13px] text-muted">{s.hint}</span>}
-					{s.options.map((o, j) => (
-						<button
-							key={o}
-							type="button"
-							onClick={() => onFill(s, o)}
-							className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[13px] hover:border-accent hover:text-ink"
-						>
-							{i === 0 && j < 9 && <kbd>{j + 1}</kbd>}
-							{o}
-						</button>
-					))}
-					<input
-						data-slot-input={i === 0 ? "" : undefined}
-						placeholder={s.options.length ? t("outro…") : t("escreva e Enter")}
-						onKeyDown={(e) => {
-							const v = e.currentTarget.value.trim();
-							if (e.key === "Enter" && v) {
-								e.preventDefault();
-								onFill(s, v);
-							}
-							if (e.key === "Escape") e.currentTarget.blur();
-						}}
-						className="min-w-28 flex-1 rounded-lg border border-line bg-bg px-2.5 py-1 text-[13px] outline-none focus:border-accent"
-					/>
-				</div>
-			))}
-		</div>
-	);
-}
 
 function Btn({
 	children,
 	onClick,
 	k,
 	primary,
+	quiet,
+	disabled,
 }: {
 	children: ReactNode;
 	onClick: () => void;
 	k: string;
 	primary?: boolean;
+	/** less used: no border */
+	quiet?: boolean;
+	disabled?: boolean;
 }) {
 	return (
 		<button
 			type="button"
 			onClick={onClick}
+			disabled={disabled}
 			className={clsx(
-				"inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors",
+				"inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors disabled:opacity-70",
 				primary
 					? "bg-accent px-4 text-accent-ink hover:brightness-110"
-					: "border border-line text-muted hover:bg-sunken hover:text-ink",
+					: quiet
+						? "px-2 text-faint hover:bg-sunken hover:text-ink"
+						: "border border-line text-muted hover:bg-sunken hover:text-ink",
 			)}
 		>
 			{children}
-			<kbd className="ml-1 max-md:hidden">{k}</kbd>
+			{!quiet && <kbd className="ml-1 max-md:hidden">{k}</kbd>}
 		</button>
 	);
 }
