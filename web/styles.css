@@ -188,11 +188,15 @@ html.hud-page body {
 .hud-time {
 	font-family: "Phudu", var(--font-sans);
 	font-weight: 800;
-	font-size: 56px;
+	font-size: 48px;
 	line-height: 1;
 	letter-spacing: -0.02em;
 	font-variant-numeric: tabular-nums;
 	color: #d0ec1a;
+}
+/* a 260×150 window: lines keep their height (flex would squash one under the next) and stay on one line */
+.hud > * {
+	flex-shrink: 0;
 }
 .hud-dim {
 	opacity: 0.45;
@@ -202,6 +206,11 @@ html.hud-page body {
 	margin: 0;
 	font-size: 12px;
 	line-height: 1.35;
+}
+.hud-sub {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .hud-quota {
 	color: #a9f0db;
