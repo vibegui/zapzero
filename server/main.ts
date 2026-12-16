@@ -28,6 +28,7 @@ import {
 import { handleMcp } from "./mcp.ts";
 import { placeLeft } from "./place.ts";
 import * as skydive from "./skydive.ts";
+import { openUrl } from "./sources/whatsapp.ts";
 import { cohorts, type Who, weekOf } from "./stats.ts";
 import * as store from "./store.ts";
 import * as wa from "./wa.ts";
@@ -175,9 +176,8 @@ app.post("/api/open/:pk", (c) => {
 	// same queue as archiving: the next chat opens only after the archive click on the previous one is done
 	void inWhatsApp(async () => {
 		const front = bg ? await frontApp() : null;
-		await Bun.spawn(
-			chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
-		).exited;
+		const url = openUrl(chat);
+		await Bun.spawn(url ? ["open", url] : ["open", "-a", "WhatsApp"]).exited;
 		const t0 = Date.now();
 		await placeLeft(); // the left half of zapzero's screen, once
 		if (!front || front === "net.whatsapp.WhatsApp") return;

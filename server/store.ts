@@ -658,3 +658,28 @@ export function spendToday(what: string) {
 			.get(what, d.getTime()) ?? { calls: 0, cost: 0 }
 	);
 }
+
+// ---- sources (sources/) ---------------------------------------------------------------------
+
+// WhatsApp's own tables speak the sources' language too: src and key ("wa:<pk>") as virtual columns, so
+// no row is rewritten and every existing insert keeps working.
+for (const t of ["triage", "drafts", "decisions", "briefs"])
+	for (const col of [
+		"src text generated always as ('wa') virtual",
+		"key text generated always as ('wa:' || pk) virtual",
+	]) {
+		try {
+			db.run(`alter table ${t} add column ${col}`);
+		} catch {} // already there
+	}
+
+/** The other sources' items as last read (deco.chat, Gmail): the panel and triage read this, not the source. */
+db.run(`create table if not exists items (
+	key text primary key, src text, id text, rev text, title text, who text, preview text,
+	at integer, url text, unread integer, mine integer, seen integer)`);
+/** The owner's decisions on those items, per revision: a new message brings the item back. */
+db.run(`create table if not exists item_decisions (
+	key text, rev text, kind text, at integer, primary key (key, rev))`);
+/** Jev's reading of an item for its revision: is someone waiting on the owner, and how urgent. */
+db.run(`create table if not exists item_triage (
+	key text primary key, rev text, espera text, urgencia real, at integer)`);

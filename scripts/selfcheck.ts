@@ -169,6 +169,24 @@ try {
 	eq(due(), [], "a pending one just checked isn't");
 	eq(due(Date.now() + 2 * 3_600_000), [900001], "a pending one is looked up again after 1 h");
 
+	// WhatsApp as a source: same chats, keyed "wa:<pk>", opened by link (none without a number)
+	const { whatsapp } = await import("../server/sources/whatsapp.ts");
+	const listed = await whatsapp.list();
+	ok(
+		listed.ok && listed.items.length === chats.filter((c) => !c.archived).length,
+		"source lists the chats",
+	);
+	const anaItem = listed.ok ? listed.items.find((i) => i.id === String(FAKE.waiting)) : null;
+	eq(anaItem?.url, "whatsapp://send?phone=5511900000001", "source opens a chat by its link");
+	// the WhatsApp tables carry src/key as virtual columns: written rows get them, nothing else changes
+	store.decide(FAKE.waiting, 7, "skip", null);
+	eq(
+		store.db.query("select src, key from decisions where pk = ?").get(FAKE.waiting),
+		{ src: "wa", key: `wa:${FAKE.waiting}` },
+		"virtual src/key",
+	);
+	store.undecide(FAKE.waiting, 7);
+
 	console.log(`selfcheck ok: ${chats.length} fake chats read, inbox and stats built`);
 } finally {
 	rmSync(root, { recursive: true, force: true });

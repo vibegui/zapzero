@@ -7,6 +7,7 @@ import { statSync } from "node:fs";
 import { type ArchiveResult, confirmArchive, menuShows } from "./confirm.ts";
 import { WA_DIR } from "./env.ts";
 import { placeLeft } from "./place.ts";
+import { openUrl } from "./sources/whatsapp.ts";
 import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
 
@@ -138,7 +139,7 @@ export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<s
 		// groups and @lid contacts have no link that opens them without typing in the search
 		if (!chat.phone) return "SKIP sem número: arquive no WhatsApp";
 		// in front: a link opened in the background doesn't switch WhatsApp's chat
-		await Bun.spawn(["open", `whatsapp://send?phone=${chat.phone}`]).exited;
+		await Bun.spawn(["open", openUrl(chat)!]).exited;
 		void placeLeft();
 		// async: the server keeps answering while WhatsApp opens the chat (spawnSync froze the panel)
 		const r = Bun.spawn(["osascript", "-l", "JavaScript", "-e", JXA, chat.name, chat.phone], {
