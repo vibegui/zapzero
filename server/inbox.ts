@@ -1,5 +1,5 @@
 // Pure: chats + triage + drafts + decisions -> ranked categories. No I/O, so it is testable.
-import type { Decision, Draft, Proposal, Triage } from "./store.ts";
+import type { Brief, Decision, Draft, Proposal, Triage } from "./store.ts";
 import type { Chat } from "./wa.ts";
 
 export const CATEGORIES = [
@@ -15,6 +15,11 @@ export const CATEGORIES = [
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
 /** categories whose items get a drafted reply */
 export const REPLY_CATEGORIES: CategoryId[] = ["urgente", "semana", "antigas"];
+/** the lists the owner reviews every day; each of their DMs gets a brief */
+export const REVIEW_CATEGORIES: CategoryId[] = ["urgente", "semana", "antigas", "acompanhar"];
+
+/** One thing that put a chat in its list. fato = read from the chat; otherwise a classifier's inference. */
+export type Motivo = { texto: string; fato: boolean };
 
 export type Item = {
 	pk: number;
@@ -29,6 +34,8 @@ export type Item = {
 	unread: number;
 	lastAt: number | null;
 	waitingSince: number | null;
+	/** their first message after the owner last spoke: how long the ask has been open */
+	firstInAt: number | null;
 	preview: string;
 	draft: string | null;
 	triaged: boolean;
@@ -36,6 +43,12 @@ export type Item = {
 	area: string | null;
 	/** they sent an e-mail for a call the owner agreed to, and no zapzero event invites it yet */
 	invite: PendingInvite | null;
+	/** what put it in this list, facts and inferences apart; empty when not triaged */
+	motivos: Motivo[];
+	/** how the chat reads, with the classifier's probability; null before triage */
+	tom: { label: string; p: number } | null;
+	/** brief for this exact last message, or null (not made yet, or a newer message arrived) */
+	brief: Brief | null;
 };
 
 export type PendingInvite = { email: string; agreed: string; agreedAt: number };
@@ -65,6 +78,7 @@ export function buildInbox(
 	decided: Map<string, Decision>,
 	now = Date.now(),
 	invites: Map<number, PendingInvite> = new Map(),
+	briefs: Map<number, Brief & { last_pk: number }> = new Map(),
 ): Record<CategoryId, Item[]> {
 	const out = Object.fromEntries(CATEGORIES.map((c) => [c.id, [] as Item[]])) as Record<
 		CategoryId,
@@ -72,6 +86,14 @@ export function buildInbox(
 	>;
 	const baseOf = (c: Chat) => {
 		const d = drafts.get(c.pk);
+		const t = triage.get(c.pk);
+		const b = briefs.get(c.pk);
+		const fresh = !!t && t.last_pk === c.lastPk;
+		let brief: Brief | null = null;
+		if (b && b.last_pk === c.lastPk) {
+			const { last_pk: _, ...rest } = b;
+			brief = rest;
+		}
 		return {
 			pk: c.pk,
 			lastPk: c.lastPk,
@@ -82,11 +104,15 @@ export function buildInbox(
 			unread: c.unread,
 			lastAt: c.lastAt,
 			waitingSince: c.lastMine ? null : c.lastInAt,
+			firstInAt: c.lastMine ? null : c.firstInAt,
 			preview: c.preview || "(o Mac só sincronizou os últimos ~3 meses: sem texto desta conversa)",
 			draft: d && d.last_pk === c.lastPk ? d.text : null,
 			triaged: false,
 			area: c.group ? null : (triage.get(c.pk)?.area ?? null),
 			invite: null as PendingInvite | null,
+			motivos: fresh && !c.group ? motivos(c, t!, now) : [],
+			tom: fresh && t!.tom ? { label: t!.tom, p: t!.p_tom ?? 0 } : null,
+			brief,
 		};
 	};
 	for (const c of chats) {
@@ -196,6 +222,38 @@ export function buildInbox(
 				reason: c.archived ? "arquivada" : c.lastMine ? "você respondeu" : "",
 			});
 	for (const items of Object.values(out)) items.sort((a, b) => b.score - a.score);
+	return out;
+}
+
+const URG = ["nenhuma", "baixa", "esta semana", "hoje"];
+const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+/** The signals behind a chat's place, readable by the owner and by an agent: facts first, then inferences. */
+export function motivos(c: Chat, t: Triage, now: number): Motivo[] {
+	const out: Motivo[] = [];
+	const fato = (texto: string) => out.push({ texto, fato: true });
+	const inf = (texto: string) => out.push({ texto, fato: false });
+	if (!c.lastMine && c.firstInAt) {
+		const d = Math.floor((now - c.firstInAt) / DAY);
+		fato(
+			d >= 1 ? `sem resposta sua há ${d} dia${d > 1 ? "s" : ""}` : "sem resposta sua desde hoje",
+		);
+		const again = c.lastInAt != null ? (c.lastInAt - c.firstInAt) / DAY : 0;
+		if (again >= 0.8) fato(`escreveu de novo ${Math.round(again)} dia(s) depois`);
+	}
+	if (c.lastMine) fato("você falou por último");
+	fato(c.saved ? "na sua agenda" : "fora da sua agenda");
+	fato(c.mine ? `você já respondeu ${c.mine}x` : "você nunca respondeu");
+	inf(
+		t.espera === "eles_esperam"
+			? "espera uma resposta sua"
+			: t.espera === "dono_espera"
+				? "você espera a resposta dele"
+				: "ninguém espera ninguém",
+	);
+	inf(`chance de precisar responder: ${pct(t.p_sim)}`);
+	inf(`urgência: ${URG[Math.max(0, Math.min(3, Math.round(t.urgencia)))]}`);
+	inf(`quem é: ${CAT_LABEL[t.categoria]}`);
 	return out;
 }
 

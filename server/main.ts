@@ -59,9 +59,11 @@ function refresh(): Promise<void> {
 			say(`snapshot: ${wa.chats().length} chats`);
 			// first scan: propose who the owner is and how they write, before triage and drafts use it
 			if (store.voice().state === "empty") await step(() => ai.suggestVoice(say));
+			// briefs right after triage: what the review shows and the voice agent reads. Drafts run on demand only
+			// (`zap drafts`, draft/<pk>): the daily review replies in WhatsApp itself
 			for (const fn of [
 				ai.triage,
-				ai.drafts,
+				ai.briefs,
 				ai.suggest,
 				ai.learn,
 				ai.detectProposals,
@@ -130,6 +132,7 @@ app.get("/api/inbox", (c) => {
 		store.decisions(),
 		Date.now(),
 		pendingInvites(),
+		store.briefs(),
 	);
 	return c.json({
 		snapshotAt: wa.snapshotAt(),
@@ -808,6 +811,8 @@ if (cmd === "serve") {
 	await ai.suggest(console.log, true);
 } else if (cmd === "drafts") {
 	await ai.drafts();
+} else if (cmd === "briefs") {
+	await ai.briefs();
 } else if (cmd === "refresh") {
 	await refresh();
 } else if (cmd === "api") {
@@ -844,7 +849,7 @@ if (cmd === "serve") {
 	}
 } else {
 	console.log(
-		"uso: bun server/main.ts serve | snapshot | triage | drafts | suggest | voice | learn | digest | refresh | inbox | stats | api <route> [json]",
+		"uso: bun server/main.ts serve | snapshot | triage | briefs | drafts | suggest | voice | learn | digest | refresh | inbox | stats | api <route> [json]",
 	);
 	process.exit(1);
 }

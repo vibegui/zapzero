@@ -36,6 +36,8 @@ const tri = (pk: number, o: Partial<Triage> = {}): Triage => ({
 	acao: "responder",
 	area: "clientes",
 	area_ver: 1,
+	tom: "incompleta",
+	p_tom: 0.7,
 	...o,
 });
 
@@ -157,4 +159,46 @@ test("a cut preview never ends in half an emoji (strict JSON parsers reject it)"
 	const c = chat(1, { archived: true, lastMine: true, preview: `${"a".repeat(79)}😀 tchau` });
 	const item = buildInbox([c], new Map(), new Map(), new Map(), now).outras[0];
 	expect(item?.preview).toBe("a".repeat(79));
+});
+
+test("review items carry motivos (facts apart from inferences), tone and the brief of their last message", () => {
+	const brief = {
+		contexto: "cliente",
+		pedido: "revisar a proposta",
+		pendente: "dizer se dá até sexta",
+		decisao: "aceita o prazo de sexta?",
+		em_jogo: "a entrega do mês",
+		sinais: ["02/11: perguntou de novo"],
+		proximo: "responder com o prazo",
+		evidencia: "suficiente" as const,
+	};
+	const chats = [chat(1, { firstInAt: now - 3 * day }), chat(2)];
+	const box = buildInbox(
+		chats,
+		new Map([
+			[1, tri(1)],
+			[2, tri(2)],
+		]),
+		new Map(),
+		new Map(),
+		now,
+		new Map(),
+		// chat 2's brief is for an older message: not shown
+		new Map([
+			[1, { ...brief, last_pk: 10 }],
+			[2, { ...brief, last_pk: 19 }],
+		]),
+	);
+	const one = box.urgente.find((i) => i.pk === 1)!;
+	expect(one.brief?.decisao).toBe("aceita o prazo de sexta?");
+	expect(one.tom).toEqual({ label: "incompleta", p: 0.7 });
+	expect(one.firstInAt).toBe(now - 3 * day);
+	expect(one.motivos.filter((m) => m.fato).map((m) => m.texto)).toContain(
+		"sem resposta sua há 3 dias",
+	);
+	expect(one.motivos.filter((m) => !m.fato).map((m) => m.texto)).toContain("urgência: hoje");
+	const two = Object.values(box)
+		.flat()
+		.find((i) => i.pk === 2)!;
+	expect(two.brief).toBeNull();
 });

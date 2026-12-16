@@ -37,7 +37,7 @@ try {
 	db.run(`update decisions set draft = (select d.text from drafts d where d.pk = decisions.pk and d.last_pk = decisions.last_pk)
 		where kind = 'reply'`);
 } catch {} // already there
-for (const col of ["area text", "area_ver integer"]) {
+for (const col of ["area text", "area_ver integer", "tom text", "p_tom real"]) {
 	try {
 		db.run(`alter table triage add column ${col}`);
 	} catch {} // already there
@@ -93,6 +93,9 @@ export type Triage = {
 	acao: "responder" | "revisar" | "arquivar";
 	area: string | null;
 	area_ver: number | null;
+	/** how the chat reads (produtiva, incompleta, resignada, cinica, sem_sinal) and the classifier's probability for it */
+	tom: string | null;
+	p_tom: number | null;
 };
 export type Draft = { pk: number; last_pk: number; text: string; model: string; at: number };
 /** reply = opened in WhatsApp with the text; done = nothing to send; archive = intent, for the executor */
@@ -121,8 +124,8 @@ export const decisions = () =>
 
 export function saveTriage(t: Triage) {
 	db.query(
-		`insert or replace into triage (pk, last_pk, at, espera, resposta, p_sim, categoria, urgencia, acao, area, area_ver)
-		values ($pk, $last_pk, $at, $espera, $resposta, $p_sim, $categoria, $urgencia, $acao, $area, $area_ver)`,
+		`insert or replace into triage (pk, last_pk, at, espera, resposta, p_sim, categoria, urgencia, acao, area, area_ver, tom, p_tom)
+		values ($pk, $last_pk, $at, $espera, $resposta, $p_sim, $categoria, $urgencia, $acao, $area, $area_ver, $tom, $p_tom)`,
 	).run({
 		$pk: t.pk,
 		$last_pk: t.last_pk,
@@ -135,7 +138,42 @@ export function saveTriage(t: Triage) {
 		$acao: t.acao,
 		$area: t.area,
 		$area_ver: t.area_ver,
+		$tom: t.tom,
+		$p_tom: t.p_tom,
 	});
+}
+
+// What the owner needs to decide on a chat, written by the chat model for its last message (ai.ts briefs)
+db.run(
+	"create table if not exists briefs (pk integer primary key, last_pk integer, at integer, json text)",
+);
+export type Brief = {
+	contexto: string;
+	pedido: string;
+	pendente: string;
+	decisao: string;
+	em_jogo: string;
+	/** observable facts from the chat, each with its date: what the brief and the tone rest on */
+	sinais: string[];
+	proximo: string;
+	evidencia: "suficiente" | "insuficiente";
+};
+export const briefs = () =>
+	new Map(
+		db
+			.query<{ pk: number; last_pk: number; json: string }, []>(
+				"select pk, last_pk, json from briefs",
+			)
+			.all()
+			.map((r) => [r.pk, { last_pk: r.last_pk, ...(JSON.parse(r.json) as Brief) }]),
+	);
+export function saveBrief(pk: number, lastPk: number, b: Brief) {
+	db.query("insert or replace into briefs values (?, ?, ?, ?)").run(
+		pk,
+		lastPk,
+		Date.now(),
+		JSON.stringify(b),
+	);
 }
 
 export function saveDraft(pk: number, lastPk: number, text: string, model: string) {
