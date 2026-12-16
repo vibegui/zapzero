@@ -1,7 +1,8 @@
 // Parachute's HUD: a small always-on-top window while Skydive is in use. The session time is the hero,
 // then how much of the week is left. Forest and lime; caju only when something is off.
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api.ts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MODE_LABEL, type Mode } from "../server/parachute.ts";
+import { api, type Parachute } from "./api.ts";
 
 export const clock = (ms: number) => {
 	const s = Math.floor(ms / 1000);
@@ -14,6 +15,41 @@ export const clock = (ms: number) => {
 const day = (ms: number) =>
 	new Date(ms).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
 
+const label = (m: string | null | undefined) => (m ? (MODE_LABEL[m as Mode] ?? m) : "");
+
+/** One line under the clock: the mode to accept, the accepted one, or where the owner drifted to. */
+function FocusLine({ p }: { p: Parachute }) {
+	const qc = useQueryClient();
+	const set = (mode: string | null) =>
+		api.focus(mode).then((r) => qc.setQueryData(["parachute"], r));
+	const f = p.focus;
+	if (!f || f.noKey) return null;
+	if (f.off)
+		return (
+			<p className="hud-sub">
+				fora do foco ({label(f.mode)}): {f.front?.app} · {label(f.front?.mode)}
+			</p>
+		);
+	if (f.mode)
+		return (
+			<p className="hud-sub">
+				foco: {label(f.mode)}{" "}
+				<button type="button" className="hud-link" onClick={() => set(null)}>
+					trocar
+				</button>
+			</p>
+		);
+	if (f.suggested)
+		return (
+			<p className="hud-sub">
+				<button type="button" className="hud-btn" onClick={() => set(f.suggested)}>
+					foco: {label(f.suggested)}?
+				</button>
+			</p>
+		);
+	return null;
+}
+
 export function ParachuteHud() {
 	const q = useQuery({ queryKey: ["parachute"], queryFn: api.parachute, refetchInterval: 1000 });
 	const p = q.data;
@@ -23,7 +59,7 @@ export function ParachuteHud() {
 			? p.quota.usedPercent - p.session.pctStart
 			: null;
 	return (
-		<div className="hud h-full" data-tauri-drag-region>
+		<div className={p?.focus?.off ? "hud hud-off h-full" : "hud h-full"} data-tauri-drag-region>
 			{!p ? (
 				<p className="hud-sub">{q.error ? "zapzero fora do ar" : "…"}</p>
 			) : p.session ? (
@@ -31,9 +67,13 @@ export function ParachuteHud() {
 					<div className="hud-time" data-tauri-drag-region>
 						{clock(p.session.activeMs)}
 					</div>
-					<p className="hud-sub" data-tauri-drag-region>
-						{p.session.idle ? "pausado · Mac parado" : "sessão do Skydive"}
-					</p>
+					{p.focus?.off || p.focus?.mode || p.focus?.suggested ? (
+						<FocusLine p={p} />
+					) : (
+						<p className="hud-sub" data-tauri-drag-region>
+							{p.session.idle ? "pausado · Mac parado" : "sessão do Skydive"}
+						</p>
+					)}
 				</>
 			) : (
 				<>

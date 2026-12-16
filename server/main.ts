@@ -757,6 +757,14 @@ app.get("/api/stats", (c) => c.json(cachedStats()));
 
 // Parachute: Skydive in use, session time, the week's quota. Read-only, no AI (skydive.ts)
 app.get("/api/parachute", (c) => c.json(skydive.status()));
+app.post("/api/focus", async (c) => {
+	const p = z
+		.object({ mode: z.string().max(20).nullable() })
+		.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	if (!skydive.acceptFocus(p.data.mode)) return c.json({ error: "session" }, 409);
+	return c.json(skydive.status());
+});
 
 app.all("/api/*", (c) => c.json({ error: "route" }, 404));
 

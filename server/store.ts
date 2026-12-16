@@ -622,3 +622,39 @@ export const lastSessions = (n: number) =>
 			"select id, start, end, active_ms, pct_start, pct_end from sessions where end is not null order by id desc limit ?",
 		)
 		.all(n);
+
+// ---- Parachute: focus (focus.ts) ------------------------------------------------------------
+
+/** One row per change of the front window during a session: what mode it was. No titles kept. */
+db.run(`create table if not exists focus_log (at integer, session integer, app text, mode text)`);
+/** Jev's answer per (app, title) hash: the same window is never paid for twice. */
+db.run(
+	`create table if not exists focus_cache (key text primary key, mode text, p real, at integer)`,
+);
+
+export const focusCached = (key: string) =>
+	db
+		.query<{ mode: string; p: number }, [string]>("select mode, p from focus_cache where key = ?")
+		.get(key);
+export const saveFocusCache = (key: string, mode: string, p: number) =>
+	db.query("insert or replace into focus_cache values (?, ?, ?, ?)").run(key, mode, p, Date.now());
+export const logFocus = (session: number, app: string, mode: string | null) =>
+	db.query("insert into focus_log values (?, ?, ?, ?)").run(Date.now(), session, app, mode);
+export const focusLog = (session: number) =>
+	db
+		.query<{ at: number; app: string; mode: string | null }, [number]>(
+			"select at, app, mode from focus_log where session = ? order by at",
+		)
+		.all(session);
+/** Today's (local day) spend on one kind of call. */
+export function spendToday(what: string) {
+	const d = new Date();
+	d.setHours(0, 0, 0, 0);
+	return (
+		db
+			.query<{ calls: number; cost: number }, [string, number]>(
+				"select coalesce(sum(n), 0) calls, coalesce(sum(cost), 0) cost from spend where what = ? and at > ?",
+			)
+			.get(what, d.getTime()) ?? { calls: 0, cost: 0 }
+	);
+}

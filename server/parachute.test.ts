@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { IDLE_MS, parseQuota, tick } from "./parachute.ts";
+import { focusAllowed, focusKind, IDLE_MS, parseQuota, suggestMode, tick } from "./parachute.ts";
 
 test("a session starts with Skydive, counts only time in use, ends when it quits", () => {
 	let r = tick(null, true, 0, 1000, 92);
@@ -36,4 +36,40 @@ test("quota: the codex bucket's primary window, null on anything else", () => {
 	expect(parseQuota(null)).toBeNull();
 	expect(parseQuota({ rateLimits: { primary: {} } })).toBeNull();
 	expect(parseQuota({ error: "x" })).toBeNull();
+});
+
+test("focus: neutral tools, private apps and tabs never go to the model", () => {
+	expect(focusKind({ app: "Skydive", bundle: "com.openai.sky.dive", title: "x" })).toBe("neutral");
+	expect(focusKind({ app: "1Password", bundle: "com.1password.1password", title: "" })).toBe(
+		"private",
+	);
+	expect(focusKind({ app: "WhatsApp", bundle: "net.whatsapp.WhatsApp", title: "Ana" })).toBe(
+		"private",
+	);
+	expect(focusKind({ app: "Chrome", bundle: "com.google.Chrome", title: "Nubank - extrato" })).toBe(
+		"private",
+	);
+	expect(focusKind({ app: "Chrome", bundle: "com.google.Chrome", title: "PR #12 · GitHub" })).toBe(
+		"ask",
+	);
+});
+
+test("focus: daily caps and a pause after 5 failures in a row", () => {
+	expect(focusAllowed({ calls: 0, cost: 0 }, 0, 0, 1)).toBe(true);
+	expect(focusAllowed({ calls: 300, cost: 0 }, 0, 0, 1)).toBe(false);
+	expect(focusAllowed({ calls: 1, cost: 0.05 }, 0, 0, 1)).toBe(false);
+	expect(focusAllowed({ calls: 1, cost: 0 }, 5, 1000, 2000)).toBe(false);
+	expect(focusAllowed({ calls: 1, cost: 0 }, 5, 1000, 1000 + 3_600_001)).toBe(true);
+});
+
+test("focus: the suggested mode is where the session spent most time", () => {
+	const log = [
+		{ at: 0, mode: "codigo" },
+		{ at: 1000, mode: "livre" },
+		{ at: 1500, mode: null },
+		{ at: 2000, mode: "inbox_zero" },
+	];
+	expect(suggestMode(log, 5000)).toBe("inbox_zero");
+	expect(suggestMode(log, 2500)).toBe("codigo");
+	expect(suggestMode([], 1)).toBeNull();
 });

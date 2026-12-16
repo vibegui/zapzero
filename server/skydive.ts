@@ -1,5 +1,7 @@
 // Parachute: is Skydive in use, for how long, and how much of the week's quota is left. No AI, read-only:
 // a process poll (no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
+
+import * as focus from "./focus.ts";
 import { parseQuota, type Quota, type Session, tick } from "./parachute.ts";
 import * as store from "./store.ts";
 
@@ -85,6 +87,13 @@ async function refreshQuota() {
 
 export const session = () => current;
 
+/** The owner picks the session's focus mode (null = none). */
+export function acceptFocus(mode: string | null) {
+	if (!current) return false;
+	focus.accept(current.id, mode);
+	return true;
+}
+
 /** Polls every 2 s. A server restart mid-session picks the open session back up. */
 export function start(onEnd?: (s: Session) => void) {
 	const open = store.openSession();
@@ -115,6 +124,7 @@ export function start(onEnd?: (s: Session) => void) {
 				store.setSessionPct(session.id, q.usedPercent);
 			}
 			current = session;
+			if (current && process.env.ZAP_FOCUS !== "0") void focus.poll(current.id);
 			if (current && now - (store.sessionSavedAt(current.id) ?? 0) > 30_000)
 				store.saveSession(current.id, current.last, current.activeMs);
 			if (running && (!q || now - q.at > QUOTA_EVERY)) void refreshQuota();
@@ -138,6 +148,7 @@ export function status() {
 			pctStart: current.pctStart,
 		},
 		quota: quota(),
+		focus: focus.status(current?.id ?? null),
 		last: store.lastSessions(1)[0] ?? null,
 		recent: store.lastSessions(10),
 	};

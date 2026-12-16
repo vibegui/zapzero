@@ -140,7 +140,7 @@ html.hud-page body {
 .hud-time {
 	font-family: "Phudu", var(--font-sans);
 	font-weight: 800;
-	font-size: 64px;
+	font-size: 56px;
 	line-height: 1;
 	letter-spacing: -0.02em;
 	font-variant-numeric: tabular-nums;
@@ -164,4 +164,19 @@ html.hud-page body {
 .hud-off {
 	background: #fa7d00;
 	color: #0a0a09;
+}
+.hud-off .hud-time,
+.hud-off .hud-quota {
+	color: #0a0a09;
+}
+.hud-btn {
+	border-radius: 999px;
+	background: #d0ec1a;
+	color: #07401a;
+	padding: 2px 10px;
+	font-weight: 600;
+}
+.hud-link {
+	text-decoration: underline;
+	opacity: 0.7;
 }

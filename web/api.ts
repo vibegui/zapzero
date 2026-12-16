@@ -56,6 +56,16 @@ export type Parachute = {
 	quota: Quota | null;
 	last: SessionRow | null;
 	recent: SessionRow[];
+	/** focus mode, during a session only */
+	focus: {
+		front: { app: string; mode: string | null } | null;
+		mode: string | null;
+		suggested: string | null;
+		off: boolean;
+		offSince: number | null;
+		noKey: boolean;
+		today: { calls: number; cost: number };
+	} | null;
 };
 export type DecisionRow = Decision & {
 	name: string;
@@ -91,6 +101,7 @@ export const api = {
 	showing: (pk: number) => call<{ shows: boolean }>(`showing/${pk}`),
 	stats: () => call<Stats>("stats"),
 	parachute: () => call<Parachute>("parachute"),
+	focus: (mode: string | null) => call<Parachute>("focus", { mode }),
 	decisions: () => call<DecisionRow[]>("decisions"),
 	decide: (b: {
 		pk: number;
