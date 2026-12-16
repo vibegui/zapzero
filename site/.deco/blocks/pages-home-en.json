@@ -5,7 +5,7 @@
   "seo": {
     "__resolveType": "website/sections/Seo/SeoV2.tsx",
     "title": "zapzero · All your inboxes in one queue",
-    "description": "Brings together, classifies and ranks the conversations from all your inboxes: WhatsApp, Gmail, Superhuman and deco.chat. On your Mac, nothing sent without you.",
+    "description": "Brings together, classifies and ranks the conversations from all your inboxes: WhatsApp, Gmail and deco.chat. On your Mac, nothing sent without you.",
     "type": "website",
     "noIndexing": false,
     "image": "https://zapzero.dev/og-en.png"
@@ -15,8 +15,8 @@
       "__resolveType": "site/sections/Hero.tsx",
       "domain": "zapzero.dev",
       "eyebrow": "Mac app · local MCP for Claude",
-      "title": "Speed up your Inbox Zero with Skydive",
-      "subtitle": "Brings together, classifies and ranks the conversations from all your inboxes: WhatsApp, Gmail, Superhuman and deco.chat.",
+      "title": "Accelerate your Inbox Zero with Skydive",
+      "subtitle": "Brings together, classifies and ranks the conversations from all your inboxes: WhatsApp, Gmail and deco.chat.",
       "body": "With your Jev, on your Mac, one item at a time. Made for Skydive.",
       "ctaLabel": "Download for Mac",
       "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg",
@@ -24,7 +24,7 @@
       "secondaryHref": "#como-funciona",
       "promises": [
         "Read-only",
-        "Nothing leaves your Mac",
+        "Your data stays on your Mac",
         "Nothing sent without you",
         "Open source (MIT)",
         "Parachute comes with it"
@@ -37,287 +37,6 @@
       "installCopy": "https://zapzero.dev/llms.txt",
       "installDone": "Copied",
       "installHint": "Or copy the link and paste it into your agent (Claude Code, Codex…): it reads it and installs from the terminal:"
-    },
-    {
-      "__resolveType": "site/sections/PanelMock.tsx",
-      "caption": "The real panel, with made-up chats. Names and messages are fictional.",
-      "categories": [
-        {
-          "label": "Important or urgent",
-          "count": 3,
-          "kind": "urgent"
-        },
-        {
-          "label": "This week",
-          "count": 7
-        },
-        {
-          "label": "Older than a week",
-          "count": 12
-        },
-        {
-          "label": "Waiting on them",
-          "count": 5
-        },
-        {
-          "label": "Groups",
-          "count": 9
-        },
-        {
-          "label": "Cleanup",
-          "count": 41
-        },
-        {
-          "label": "Clients",
-          "count": 4,
-          "kind": "area"
-        },
-        {
-          "label": "Hiring",
-          "count": 2,
-          "kind": "area"
-        },
-        {
-          "label": "Apartment renovation",
-          "count": 3,
-          "kind": "suggested"
-        }
-      ],
-      "rows": [
-        {
-          "name": "Marina Okada",
-          "preview": "Can you send me the revised version by tomorrow?",
-          "time": "9:41",
-          "unread": 2,
-          "context": "Client · Okada Studio · waiting on you for 2 h",
-          "tag": "Clients"
-        },
-        {
-          "name": "Arnaldo (building manager)",
-          "preview": "The elevator tech comes Thursday. Can someone open the garage?",
-          "time": "8:12",
-          "unread": 1,
-          "context": "Building · waiting on you for 3 h",
-          "tag": "Home & services"
-        },
-        {
-          "name": "Rafa Teixeira",
-          "preview": "Did you lock the interview date with Bruno?",
-          "time": "yesterday",
-          "context": "Partner · waiting on you for 1 day",
-          "tag": "Team"
-        }
-      ],
-      "messages": [
-        {
-          "text": "Hi! Saw the quote, looks great.",
-          "time": "9:38"
-        },
-        {
-          "text": "One thing: can you include the photos in the same proposal?",
-          "time": "9:39"
-        },
-        {
-          "text": "Can you send me the revised version by tomorrow? I want to take it to Friday's meeting.",
-          "time": "9:41"
-        }
-      ],
-      "draft": "Hi Marina! Sure, I'll include the photos. I'll send the revised version [tomorrow 6pm | Friday morning], with the photos [in the same quote | as a separate quote].",
-      "costNote": "AI in the last 24 h: US$ 0.004",
-      "labels": {
-        "draftReady": "draft ready",
-        "draftTitle": "Draft in your own voice",
-        "reply": "Reply in WhatsApp",
-        "edit": "Edit",
-        "archive": "Archive",
-        "ignore": "Ignore forever"
-      }
-    },
-    {
-      "__resolveType": "site/sections/HowItWorks.tsx",
-      "kicker": "How it works",
-      "title": "Three steps.",
-      "dim": "The last one is yours.",
-      "steps": [
-        {
-          "title": "Reads your Mac. Only reads.",
-          "text": "zapzero opens WhatsApp Desktop's local database read-only. No extra linked device, no side API, and your chats go to no server of ours."
-        },
-        {
-          "title": "AI triages everything.",
-          "text": "Who's waiting on whom, how urgent it is, who this person is to you. And for everyone waiting on you, a draft in your own voice. Your Claude does it, on your subscription."
-        },
-        {
-          "title": "You clear it.",
-          "text": "Y opens the chat in WhatsApp with the reply typed in. You check it and hit Enter. Dates, prices, yes or no come as choices: pick one and the AI rewrites the whole sentence in your voice."
-        }
-      ]
-    },
-    {
-      "__resolveType": "site/sections/Setup.tsx",
-      "kicker": "What you need",
-      "title": "Two apps you already have.",
-      "dim": "And one optional.",
-      "items": [
-        {
-          "icon": "whatsapp",
-          "name": "WhatsApp Desktop",
-          "badge": "required",
-          "text": "The official Mac app, linked to your phone. zapzero reads your chats from it, read-only.",
-          "href": "https://www.whatsapp.com/download",
-          "linkLabel": "Download"
-        },
-        {
-          "icon": "claude",
-          "name": "Claude Code",
-          "badge": "required",
-          "text": "Logged in with your Claude subscription. It triages, drafts replies in your voice and books your calendar. No key, no new account, no extra cost. Rather nothing leaves your Mac? Use a local model on Ollama.",
-          "href": "https://claude.com/claude-code",
-          "linkLabel": "Install"
-        },
-        {
-          "icon": "openrouter",
-          "name": "OpenRouter",
-          "badge": "optional",
-          "optional": true,
-          "text": "A key unlocks Jev, a much faster and cheaper classifier for triaging thousands of chats (US$ 0.09 for 1,600). Without it, Claude triages everything.",
-          "href": "https://openrouter.ai/keys",
-          "linkLabel": "Get a key"
-        }
-      ],
-      "command": "# 1. Download zapzero.app and drag it to Applications\n# 2. Settings → Privacy → Full Disk Access → zapzero\n# 3. In the panel, \"Connect to Claude\" copies this:\nclaude mcp add --scope user --transport http zapzero \\\n  http://127.0.0.1:8810/mcp --header \"Authorization: Bearer <token>\"",
-      "docsLabel": "Full guide: install, permissions and shortcuts",
-      "docsHref": "/en/docs"
-    },
-    {
-      "__resolveType": "site/sections/Areas.tsx",
-      "kicker": "Tags",
-      "title": "Categories say when.",
-      "dim": "Tags say who.",
-      "body": "Besides urgent, this week or stale, every chat gets a tag with its own color: client, hiring, family, someone trying to sell you something. Open Clients and see only the clients waiting on you.",
-      "areas": [
-        {
-          "label": "Clients",
-          "count": 15
-        },
-        {
-          "label": "Hiring",
-          "count": 14
-        },
-        {
-          "label": "Team",
-          "count": 19
-        },
-        {
-          "label": "Investors",
-          "count": 23
-        },
-        {
-          "label": "Partners",
-          "count": 48
-        },
-        {
-          "label": "Family",
-          "count": 3
-        },
-        {
-          "label": "Friends",
-          "count": 25
-        },
-        {
-          "label": "Home & services",
-          "count": 17
-        },
-        {
-          "label": "Selling to you",
-          "count": 5
-        },
-        {
-          "label": "Other",
-          "count": 42
-        }
-      ],
-      "suggestionsLabel": "AI suggests new tags",
-      "suggestions": [
-        {
-          "label": "Apartment renovation",
-          "count": 6,
-          "reason": "Six chats with the carpenter, the architect and the building manager about the same project, now scattered across Home and Other."
-        },
-        {
-          "label": "Events & talks",
-          "count": 7,
-          "reason": "Plenty of invites and plans for events, livestreams and panels, with no tag of their own."
-        }
-      ],
-      "note": "Once a day it looks at what's pending and suggests tags yours don't cover. Accept one and it becomes a tag and re-sorts the rest.",
-      "acceptLabel": "Create tag",
-      "dismissLabel": "No"
-    },
-    {
-      "__resolveType": "site/sections/Voice.tsx",
-      "kicker": "Your voice",
-      "title": "Writes like you.",
-      "dim": "Because it read how you write.",
-      "screenTitle": "Your voice",
-      "screenNote": "The AI read your chats and wrote this. Accept or edit each part.",
-      "profileLabel": "Who you are · Work",
-      "profile": "- You're a partner at an architecture studio in Brooklyn.\n- Clients come by referral; Marina Okada is the biggest account this year.",
-      "voiceLabel": "How you write",
-      "voice": [
-        "Short messages, sometimes in bursts",
-        "Barely any periods; \"u\", \"tbh\", \"lmk\"",
-        "Laughs with \"haha\", emoji rare",
-        "Says yes with \"deal\" and \"let's go\"; no with \"can't this week\"",
-        "Signs off family chats with \"love u\""
-      ],
-      "accept": "Accept",
-      "reread": "Read my chats again",
-      "steps": [
-        {
-          "title": "Reads how you write.",
-          "text": "After the first scan, the AI reads your messages, your busiest chats and the groups you write in most."
-        },
-        {
-          "title": "Writes who you are.",
-          "text": "Where you live, work, family, who matters, what's going on. One topic per field, each one editable."
-        },
-        {
-          "title": "You accept or tweak.",
-          "text": "Triage knows who's who and every draft comes out in your tone. Changed jobs? Edit one line."
-        },
-        {
-          "title": "Learns from what you change.",
-          "text": "Every draft you fix becomes an example for the next one. Once a week your fixes turn into new rules for your voice, and you keep the ones that make sense."
-        }
-      ]
-    },
-    {
-      "__resolveType": "site/sections/Calendar.tsx",
-      "kicker": "Calendar",
-      "title": "You confirm the time,",
-      "dim": "your Claude books it.",
-      "incoming": "Call this week? Does Thursday 3pm work? marina@example.com",
-      "reply": "Deal, Thursday 3pm!",
-      "toggle": "When I reply, create the event in my calendar",
-      "guest": "invite marina@example.com",
-      "event": "Call · Marina Okada",
-      "eventNote": "Thursday, 3:00–3:30pm · Google Meet · invite sent",
-      "steps": [
-        {
-          "title": "You confirm a time.",
-          "text": "zapzero sees your reply agrees to a day and time and offers to create the event. One tap (or C) turns it on or off."
-        },
-        {
-          "title": "Your Claude books it.",
-          "text": "When you press Y, zapzero calls your Claude Code, which already has your calendar connected. It creates the event with a call link. zapzero never sees your calendar."
-        },
-        {
-          "title": "And invites them.",
-          "text": "If their e-mail is in the chat, it goes on the invite. If not, the draft asks for it. When they answer, \"add to invite\" shows up."
-        }
-      ],
-      "note": "Works with the calendar connector your Claude already uses (Google Calendar on claude.ai, for example). It may only create and update events, and only when you reply."
     },
     {
       "__resolveType": "site/sections/Performance.tsx",
@@ -422,6 +141,219 @@
       ]
     },
     {
+      "__resolveType": "site/sections/PanelMock.tsx",
+      "caption": "The real panel, with made-up chats. Names and messages are fictional.",
+      "categories": [
+        {
+          "label": "Important or urgent",
+          "count": 3,
+          "kind": "urgent"
+        },
+        {
+          "label": "This week",
+          "count": 7
+        },
+        {
+          "label": "Older than a week",
+          "count": 12
+        },
+        {
+          "label": "Waiting on them",
+          "count": 5
+        },
+        {
+          "label": "Groups",
+          "count": 9
+        },
+        {
+          "label": "Cleanup",
+          "count": 41
+        },
+        {
+          "label": "Clients",
+          "count": 4,
+          "kind": "area"
+        },
+        {
+          "label": "Hiring",
+          "count": 2,
+          "kind": "area"
+        },
+        {
+          "label": "Apartment renovation",
+          "count": 3,
+          "kind": "suggested"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Marina Okada",
+          "preview": "Can you send me the revised version by tomorrow?",
+          "time": "9:41",
+          "unread": 2,
+          "context": "Client · Okada Studio · waiting on you for 2 h",
+          "tag": "Clients"
+        },
+        {
+          "name": "Arnaldo (building manager)",
+          "preview": "The elevator tech comes Thursday. Can someone open the garage?",
+          "time": "8:12",
+          "unread": 1,
+          "context": "Building · waiting on you for 3 h",
+          "tag": "Home & services"
+        },
+        {
+          "name": "Rafa Teixeira",
+          "preview": "Did you lock the interview date with Bruno?",
+          "time": "yesterday",
+          "context": "Partner · waiting on you for 1 day",
+          "tag": "Team"
+        }
+      ],
+      "messages": [
+        {
+          "text": "Hi! Saw the quote, looks great.",
+          "time": "9:38"
+        },
+        {
+          "text": "One thing: can you include the photos in the same proposal?",
+          "time": "9:39"
+        },
+        {
+          "text": "Can you send me the revised version by tomorrow? I want to take it to Friday's meeting.",
+          "time": "9:41"
+        }
+      ],
+      "costNote": "AI in the last 24 h: US$ 0.004",
+      "labels": {
+        "open": "Open in WhatsApp",
+        "done": "Resolved",
+        "archive": "Archive",
+        "ignore": "Ignore forever"
+      }
+    },
+    {
+      "__resolveType": "site/sections/HowItWorks.tsx",
+      "kicker": "How it works",
+      "title": "Three steps.",
+      "dim": "The last one is yours.",
+      "steps": [
+        {
+          "title": "Reads your Mac. Only reads.",
+          "text": "zapzero opens WhatsApp Desktop's local database read-only. No extra linked device, no side API, and your chats go to no server of ours."
+        },
+        {
+          "title": "AI triages everything.",
+          "text": "Who's waiting on whom, how urgent it is, who this person is to you. All in one queue, by priority. Your Claude does it, on your subscription."
+        },
+        {
+          "title": "You clear it.",
+          "text": "O opens the right chat in WhatsApp and you reply there, in Skydive. D takes what you've handled off the queue, A archives what needs no reply."
+        }
+      ]
+    },
+    {
+      "__resolveType": "site/sections/Setup.tsx",
+      "kicker": "What you need",
+      "title": "Two apps you already have.",
+      "dim": "And one optional.",
+      "items": [
+        {
+          "icon": "whatsapp",
+          "name": "WhatsApp Desktop",
+          "badge": "required",
+          "text": "The official Mac app, linked to your phone. zapzero reads your chats from it, read-only.",
+          "href": "https://www.whatsapp.com/download",
+          "linkLabel": "Download"
+        },
+        {
+          "icon": "claude",
+          "name": "Claude Code",
+          "badge": "required",
+          "text": "Logged in with your Claude subscription. It triages and sorts your chats. No key, no new account, no extra cost. Rather nothing leaves your Mac? Use a local model on Ollama.",
+          "href": "https://claude.com/claude-code",
+          "linkLabel": "Install"
+        },
+        {
+          "icon": "openrouter",
+          "name": "OpenRouter",
+          "badge": "optional",
+          "optional": true,
+          "text": "A key unlocks Jev, a much faster and cheaper classifier for triaging thousands of chats (US$ 0.09 for 1,600). Without it, Claude triages everything.",
+          "href": "https://openrouter.ai/keys",
+          "linkLabel": "Get a key"
+        }
+      ],
+      "command": "# 1. Download zapzero.app and drag it to Applications\n# 2. Settings → Privacy → Full Disk Access → zapzero\n# 3. In the panel, \"Connect to Claude\" copies this:\nclaude mcp add --scope user --transport http zapzero \\\n  http://127.0.0.1:8810/mcp --header \"Authorization: Bearer <token>\"",
+      "docsLabel": "Full guide: install, permissions and shortcuts",
+      "docsHref": "/en/docs"
+    },
+    {
+      "__resolveType": "site/sections/Areas.tsx",
+      "kicker": "Tags",
+      "title": "Categories say when.",
+      "dim": "Tags say who.",
+      "body": "Besides urgent, this week or stale, every chat gets a tag with its own color: client, hiring, family, someone trying to sell you something. Open Clients and see only the clients waiting on you.",
+      "areas": [
+        {
+          "label": "Clients",
+          "count": 15
+        },
+        {
+          "label": "Hiring",
+          "count": 14
+        },
+        {
+          "label": "Team",
+          "count": 19
+        },
+        {
+          "label": "Investors",
+          "count": 23
+        },
+        {
+          "label": "Partners",
+          "count": 48
+        },
+        {
+          "label": "Family",
+          "count": 3
+        },
+        {
+          "label": "Friends",
+          "count": 25
+        },
+        {
+          "label": "Home & services",
+          "count": 17
+        },
+        {
+          "label": "Selling to you",
+          "count": 5
+        },
+        {
+          "label": "Other",
+          "count": 42
+        }
+      ],
+      "suggestionsLabel": "AI suggests new tags",
+      "suggestions": [
+        {
+          "label": "Apartment renovation",
+          "count": 6,
+          "reason": "Six chats with the carpenter, the architect and the building manager about the same project, now scattered across Home and Other."
+        },
+        {
+          "label": "Events & talks",
+          "count": 7,
+          "reason": "Plenty of invites and plans for events, livestreams and panels, with no tag of their own."
+        }
+      ],
+      "note": "Once a day it looks at what's pending and suggests tags yours don't cover. Accept one and it becomes a tag and re-sorts the rest.",
+      "acceptLabel": "Create tag",
+      "dismissLabel": "No"
+    },
+    {
       "__resolveType": "site/sections/Privacy.tsx",
       "kicker": "Privacy",
       "title": "Your chats stay on your Mac.",
@@ -437,7 +369,7 @@
         },
         {
           "title": "No server of ours",
-          "text": "There's no zapzero cloud with your chats. Only the excerpt needed goes to your Claude, on your account."
+          "text": "There's no zapzero cloud with your chats. Only the excerpt needed goes to the AI you pick: your Claude, or Jev with your key."
         },
         {
           "title": "Or nothing leaves at all",
@@ -445,52 +377,52 @@
         },
         {
           "title": "Nothing sent without you",
-          "text": "zapzero doesn't send messages. It types. You hit Enter."
+          "text": "zapzero doesn't send messages. You reply, in WhatsApp."
         }
       ]
     },
     {
       "__resolveType": "site/sections/Keyboard.tsx",
       "kicker": "On the keyboard",
-      "title": "Y, Y, Y. E, Y.",
+      "title": "O, D, A.",
       "dim": "Cleared before your coffee gets cold.",
-      "sequence": "Y Y Y E Y",
-      "sequenceNote": "Reply, reply, reply, tweak one, reply. Hands never leave the keyboard.",
+      "sequence": "O D A J D",
+      "sequenceNote": "Open, resolve, archive, next, resolve. Hands never leave the keyboard.",
       "shortcuts": [
-        {
-          "key": "Y",
-          "action": "Reply.",
-          "detail": "Opens the chat in WhatsApp with the text typed in. You hit Enter."
-        },
-        {
-          "key": "E",
-          "action": "Edit.",
-          "detail": "Tweak the draft before sending."
-        },
-        {
-          "key": "1–9",
-          "action": "Choose.",
-          "detail": "Date, amount, yes or no: pick one and the sentence rewrites itself."
-        },
         {
           "key": "O",
           "action": "Go to chat.",
-          "detail": "Opens the chat in WhatsApp for context, nothing typed."
+          "detail": "Opens the right chat in WhatsApp. You reply there."
         },
         {
-          "key": "R",
-          "action": "New draft.",
-          "detail": "Don't like it? The AI writes another."
+          "key": "D",
+          "action": "Resolved.",
+          "detail": "Already answered? Off the queue."
         },
         {
           "key": "A",
           "action": "Archive.",
-          "detail": "Needs no reply."
+          "detail": "Needs no reply. Archived in WhatsApp too."
+        },
+        {
+          "key": "S",
+          "action": "Skip.",
+          "detail": "Leave it for later."
         },
         {
           "key": "I",
           "action": "Ignore forever.",
           "detail": "Your great-aunt's good-morning GIFs, gone for good."
+        },
+        {
+          "key": "J / K",
+          "action": "Next, previous.",
+          "detail": "Move through the queue."
+        },
+        {
+          "key": "/",
+          "action": "Search.",
+          "detail": "Any chat, by name."
         },
         {
           "key": "Z",
@@ -504,7 +436,7 @@
       "kicker": "What it costs",
       "title": "Already paid for.",
       "dim": "It's your Claude subscription.",
-      "body": "zapzero runs on the Claude Code on your machine, so your Claude subscription covers triage and drafts. Want to triage thousands of chats faster? An OpenRouter key unlocks Jev for fractions of a cent.",
+      "body": "zapzero runs on the Claude Code on your machine, so your Claude subscription covers triage. Want to triage thousands of chats faster? An OpenRouter key unlocks Jev for fractions of a cent.",
       "figures": [
         {
           "value": "$0",
@@ -535,7 +467,7 @@
         },
         {
           "q": "Does it send messages by itself?",
-          "a": "<p>Never. It opens the chat with the text typed in and stops there. You hit Enter. And anything that's a commitment (a date, an amount, yes or no) comes as a choice for you to decide.</p>"
+          "a": "<p>Never. It opens the right chat and stops there. You reply, in WhatsApp.</p>"
         },
         {
           "q": "How do I use it with Claude?",
@@ -571,6 +503,10 @@
       "domain": "zapzero.dev",
       "links": [
         {
+          "label": "Performance",
+          "href": "#desempenho"
+        },
+        {
           "label": "How it works",
           "href": "#como-funciona"
         },
@@ -581,18 +517,6 @@
         {
           "label": "Tags",
           "href": "#areas"
-        },
-        {
-          "label": "Your voice",
-          "href": "#seu-jeito"
-        },
-        {
-          "label": "Calendar",
-          "href": "#agenda"
-        },
-        {
-          "label": "Performance",
-          "href": "#desempenho"
         },
         {
           "label": "Privacy",

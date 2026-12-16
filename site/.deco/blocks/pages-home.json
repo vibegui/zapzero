@@ -5,7 +5,7 @@
   "seo": {
     "__resolveType": "website/sections/Seo/SeoV2.tsx",
     "title": "zapzero · Todos os seus inboxes numa fila só",
-    "description": "Centraliza, classifica e ordena as conversas de todos os seus inboxes: WhatsApp, Gmail, Superhuman e deco.chat. No seu Mac, nada é enviado sem você.",
+    "description": "Centraliza, classifica e ordena as conversas de todos os seus inboxes: WhatsApp, Gmail e deco.chat. No seu Mac, nada é enviado sem você.",
     "type": "website",
     "noIndexing": false,
     "image": "https://zapzero.dev/og.png"
@@ -16,7 +16,7 @@
       "domain": "zapzero.dev",
       "eyebrow": "App pro Mac · MCP local pro Claude",
       "title": "Acelere seu Inbox Zero com Skydive",
-      "subtitle": "Centraliza, classifica e ordena as conversas de todos os seus inboxes: WhatsApp, Gmail, Superhuman e deco.chat.",
+      "subtitle": "Centraliza, classifica e ordena as conversas de todos os seus inboxes: WhatsApp, Gmail e deco.chat.",
       "body": "Com o seu Jev, no seu Mac, um item por vez. Feito pro Skydive.",
       "ctaLabel": "Baixar pro Mac",
       "ctaHref": "https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg",
@@ -24,7 +24,7 @@
       "secondaryHref": "#como-funciona",
       "promises": [
         "Somente leitura",
-        "Nada sai do seu Mac",
+        "Seus dados ficam no seu Mac",
         "Nada é enviado sem você",
         "Open source (MIT)",
         "Leva o Parachute junto"
@@ -37,279 +37,6 @@
       "installCopy": "https://zapzero.dev/llms.txt",
       "installDone": "Copiado",
       "installHint": "Ou copie o link e cole no seu agente (Claude Code, Codex…): ele lê e instala pelo terminal:"
-    },
-    {
-      "__resolveType": "site/sections/PanelMock.tsx",
-      "caption": "O painel de verdade, com conversas de mentira. Nomes e mensagens são fictícios.",
-      "categories": [
-        {
-          "label": "Importante ou urgente",
-          "count": 3,
-          "kind": "urgent"
-        },
-        {
-          "label": "Esta semana",
-          "count": 7
-        },
-        {
-          "label": "Mais de uma semana",
-          "count": 12
-        },
-        {
-          "label": "Esperando eles",
-          "count": 5
-        },
-        {
-          "label": "Grupos",
-          "count": 9
-        },
-        {
-          "label": "Limpeza",
-          "count": 41
-        },
-        {
-          "label": "Clientes",
-          "count": 4,
-          "kind": "area"
-        },
-        {
-          "label": "Contratações",
-          "count": 2,
-          "kind": "area"
-        },
-        {
-          "label": "Reforma do apê",
-          "count": 3,
-          "kind": "suggested"
-        }
-      ],
-      "rows": [
-        {
-          "name": "Marina Okada",
-          "preview": "Consegue me mandar a revisada até amanhã?",
-          "time": "9:41",
-          "unread": 2,
-          "context": "Cliente · Estúdio Okada · esperando você há 2 h",
-          "tag": "Clientes"
-        },
-        {
-          "name": "Seu Arnaldo (síndico)",
-          "preview": "O técnico do elevador vem quinta. Alguém libera a garagem?",
-          "time": "8:12",
-          "unread": 1,
-          "context": "Prédio · esperando você há 3 h",
-          "tag": "Casa e serviços"
-        },
-        {
-          "name": "Rafa Teixeira",
-          "preview": "Fechou a data da entrevista com o Bruno?",
-          "time": "ontem",
-          "context": "Sócio · esperando você há 1 dia",
-          "tag": "Time"
-        }
-      ],
-      "messages": [
-        {
-          "text": "Oi! Vi o orçamento, ficou ótimo.",
-          "time": "9:38"
-        },
-        {
-          "text": "Só uma coisa: dá pra incluir as fotos na mesma proposta?",
-          "time": "9:39"
-        },
-        {
-          "text": "Consegue me mandar a revisada até amanhã? Quero levar na reunião de sexta.",
-          "time": "9:41"
-        }
-      ],
-      "draft": "Oi Marina! Dá sim, incluo as fotos. Te mando a revisada [amanhã às 18h | sexta cedo], com as fotos [no mesmo orçamento | num orçamento à parte].",
-      "costNote": "IA nas últimas 24 h: US$ 0,004"
-    },
-    {
-      "__resolveType": "site/sections/HowItWorks.tsx",
-      "kicker": "Como funciona",
-      "title": "Três passos.",
-      "dim": "O último é seu.",
-      "steps": [
-        {
-          "title": "Lê o seu Mac. Só lê.",
-          "text": "O zapzero abre o banco local do WhatsApp Desktop em modo somente leitura. Não conecta aparelho extra, não usa API paralela, não manda suas conversas pra servidor nenhum."
-        },
-        {
-          "title": "A IA tria tudo.",
-          "text": "Quem espera quem, quão urgente é, quem é essa pessoa pra você. E pra cada pessoa esperando você, um rascunho no seu jeito de escrever. Quem faz é o seu Claude, na sua assinatura."
-        },
-        {
-          "title": "Você zera.",
-          "text": "Y abre a conversa no WhatsApp com a resposta digitada. Você confere e aperta Enter. Data, preço, sim ou não: vem como escolha. Você toca na opção e a IA reescreve a frase inteira no seu tom."
-        }
-      ]
-    },
-    {
-      "__resolveType": "site/sections/Setup.tsx",
-      "kicker": "O que você precisa",
-      "title": "Dois apps que você já tem.",
-      "dim": "E um opcional.",
-      "items": [
-        {
-          "icon": "whatsapp",
-          "name": "WhatsApp Desktop",
-          "badge": "obrigatório",
-          "text": "O app oficial no Mac, ligado ao seu celular. É dele que o zapzero lê as conversas, só leitura.",
-          "href": "https://www.whatsapp.com/download",
-          "linkLabel": "Baixar"
-        },
-        {
-          "icon": "claude",
-          "name": "Claude Code",
-          "badge": "obrigatório",
-          "text": "Logado com a sua assinatura do Claude. Ele tria, escreve os rascunhos no seu tom e marca na agenda. Sem chave, sem conta nova, sem custo a mais. Prefere nada saindo do Mac? Use um modelo local no Ollama.",
-          "href": "https://claude.com/claude-code",
-          "linkLabel": "Instalar"
-        },
-        {
-          "icon": "openrouter",
-          "name": "OpenRouter",
-          "badge": "opcional",
-          "optional": true,
-          "text": "Uma chave libera o Jev, um classificador muito mais rápido e barato pra triar milhares de conversas (US$ 0,09 pra 1.600). Sem ela, o Claude tria tudo.",
-          "href": "https://openrouter.ai/keys",
-          "linkLabel": "Criar chave"
-        }
-      ],
-      "command": "# 1. Baixe zapzero.app e arraste pra Aplicativos\n# 2. Ajustes → Privacidade → Acesso Total ao Disco → zapzero\n# 3. No painel, \"Conectar ao Claude\" copia isto:\nclaude mcp add --scope user --transport http zapzero \\\n  http://127.0.0.1:8810/mcp --header \"Authorization: Bearer <token>\"",
-      "docsLabel": "Guia completo: instalar, permissões e atalhos",
-      "docsHref": "/pt/docs"
-    },
-    {
-      "__resolveType": "site/sections/Areas.tsx",
-      "kicker": "Tags",
-      "title": "Categorias dizem quando.",
-      "dim": "Tags dizem quem.",
-      "body": "Além de urgente, essa semana ou parada, cada conversa ganha uma tag com cor própria: cliente, contratação, família, alguém tentando te vender algo. Abre Clientes e vê só os clientes esperando você.",
-      "areas": [
-        {
-          "label": "Clientes",
-          "count": 15
-        },
-        {
-          "label": "Hiring",
-          "count": 14
-        },
-        {
-          "label": "Time",
-          "count": 19
-        },
-        {
-          "label": "Investidores",
-          "count": 23
-        },
-        {
-          "label": "Parceiros",
-          "count": 48
-        },
-        {
-          "label": "Família",
-          "count": 3
-        },
-        {
-          "label": "Amigos",
-          "count": 25
-        },
-        {
-          "label": "Casa e serviços",
-          "count": 17
-        },
-        {
-          "label": "Te vendendo algo",
-          "count": 5
-        },
-        {
-          "label": "Outros",
-          "count": 42
-        }
-      ],
-      "suggestionsLabel": "A IA sugere tags novas",
-      "suggestions": [
-        {
-          "label": "Reforma do apê",
-          "count": 6,
-          "reason": "Seis conversas com marceneiro, arquiteta e síndico sobre a mesma obra, hoje espalhadas entre Casa e Outros."
-        },
-        {
-          "label": "Eventos e palestras",
-          "count": 7,
-          "reason": "Vários convites e combinados de eventos, lives e painéis, sem tag própria."
-        }
-      ],
-      "note": "Uma vez por dia ela olha o que está pendente e propõe tags que as suas não cobrem. Aceitou, vira tag e ela reclassifica o resto.",
-      "acceptLabel": "Criar tag",
-      "dismissLabel": "Não"
-    },
-    {
-      "__resolveType": "site/sections/Voice.tsx",
-      "kicker": "Seu jeito",
-      "title": "Escreve como você.",
-      "dim": "Porque leu como você escreve.",
-      "screenTitle": "Seu jeito",
-      "screenNote": "A IA leu suas conversas e escreveu isto. Aceite ou ajuste cada parte.",
-      "profileLabel": "Quem é você · Trabalho",
-      "profile": "- Você é sócia de um estúdio de arquitetura em Pinheiros.\n- Os clientes chegam por indicação; a Marina Okada é a maior conta do ano.",
-      "voiceLabel": "Como você escreve",
-      "voice": [
-        "Mensagens curtas, às vezes em rajada",
-        "Quase sem ponto final; \"vc\", \"tb\", \"pq\"",
-        "Risada é \"kkkk\", emoji raro",
-        "Diz sim com \"fechado\" e \"bora\"; não com \"essa semana não rola\"",
-        "Na família, se despede com \"bjs\""
-      ],
-      "accept": "Aceitar",
-      "reread": "Ler minhas conversas de novo",
-      "steps": [
-        {
-          "title": "Lê como você escreve.",
-          "text": "Depois do primeiro scan, a IA lê suas mensagens, as conversas mais ativas e os grupos onde você mais escreve."
-        },
-        {
-          "title": "Escreve quem você é.",
-          "text": "Onde mora, trabalho, família, quem importa, o que está rolando. Um tópico por campo, cada um editável."
-        },
-        {
-          "title": "Você aceita ou ajusta.",
-          "text": "A triagem entende quem é quem e todo rascunho sai no seu tom. Mudou de emprego? Edita uma linha."
-        },
-        {
-          "title": "Aprende com o que você muda.",
-          "text": "Cada rascunho que você corrige vira exemplo pro próximo. Uma vez por semana, as correções viram regras novas pro seu jeito, e você aceita as que fazem sentido."
-        }
-      ]
-    },
-    {
-      "__resolveType": "site/sections/Calendar.tsx",
-      "kicker": "Agenda",
-      "title": "Respondeu o horário,",
-      "dim": "o seu Claude marca.",
-      "incoming": "Bora fazer uma call essa semana? Quinta 15h funciona? marina@example.com",
-      "reply": "Fechado, quinta 15h então!",
-      "toggle": "Ao responder, criar o evento no meu calendário",
-      "guest": "convidar marina@example.com",
-      "event": "Call · Marina Okada",
-      "eventNote": "quinta, 15:00–15:30 · Google Meet · convite enviado",
-      "steps": [
-        {
-          "title": "Você confirma um horário.",
-          "text": "O zapzero vê que a sua resposta aceita um dia e hora e oferece criar o evento. Um toque (ou C) liga e desliga."
-        },
-        {
-          "title": "O seu Claude marca.",
-          "text": "Quando você aperta Y, o zapzero chama o seu Claude Code, que já tem o seu calendário conectado. Ele cria o evento com o link da call. O zapzero nunca vê a sua agenda."
-        },
-        {
-          "title": "E convida a pessoa.",
-          "text": "Se o e-mail dela está na conversa, vai junto no convite. Se não está, o rascunho pede. Quando ela responder, aparece \"adicionar ao convite\"."
-        }
-      ],
-      "note": "Funciona com o conector de calendário que o seu Claude já usa (Google Calendar no claude.ai, por exemplo). Ele só pode criar e atualizar eventos, e só quando você responde."
     },
     {
       "__resolveType": "site/sections/Performance.tsx",
@@ -414,6 +141,213 @@
       ]
     },
     {
+      "__resolveType": "site/sections/PanelMock.tsx",
+      "caption": "O painel de verdade, com conversas de mentira. Nomes e mensagens são fictícios.",
+      "categories": [
+        {
+          "label": "Importante ou urgente",
+          "count": 3,
+          "kind": "urgent"
+        },
+        {
+          "label": "Esta semana",
+          "count": 7
+        },
+        {
+          "label": "Mais de uma semana",
+          "count": 12
+        },
+        {
+          "label": "Esperando eles",
+          "count": 5
+        },
+        {
+          "label": "Grupos",
+          "count": 9
+        },
+        {
+          "label": "Limpeza",
+          "count": 41
+        },
+        {
+          "label": "Clientes",
+          "count": 4,
+          "kind": "area"
+        },
+        {
+          "label": "Contratações",
+          "count": 2,
+          "kind": "area"
+        },
+        {
+          "label": "Reforma do apê",
+          "count": 3,
+          "kind": "suggested"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Marina Okada",
+          "preview": "Consegue me mandar a revisada até amanhã?",
+          "time": "9:41",
+          "unread": 2,
+          "context": "Cliente · Estúdio Okada · esperando você há 2 h",
+          "tag": "Clientes"
+        },
+        {
+          "name": "Seu Arnaldo (síndico)",
+          "preview": "O técnico do elevador vem quinta. Alguém libera a garagem?",
+          "time": "8:12",
+          "unread": 1,
+          "context": "Prédio · esperando você há 3 h",
+          "tag": "Casa e serviços"
+        },
+        {
+          "name": "Rafa Teixeira",
+          "preview": "Fechou a data da entrevista com o Bruno?",
+          "time": "ontem",
+          "context": "Sócio · esperando você há 1 dia",
+          "tag": "Time"
+        }
+      ],
+      "messages": [
+        {
+          "text": "Oi! Vi o orçamento, ficou ótimo.",
+          "time": "9:38"
+        },
+        {
+          "text": "Só uma coisa: dá pra incluir as fotos na mesma proposta?",
+          "time": "9:39"
+        },
+        {
+          "text": "Consegue me mandar a revisada até amanhã? Quero levar na reunião de sexta.",
+          "time": "9:41"
+        }
+      ],
+      "costNote": "IA nas últimas 24 h: US$ 0,004"
+    },
+    {
+      "__resolveType": "site/sections/HowItWorks.tsx",
+      "kicker": "Como funciona",
+      "title": "Três passos.",
+      "dim": "O último é seu.",
+      "steps": [
+        {
+          "title": "Lê o seu Mac. Só lê.",
+          "text": "O zapzero abre o banco local do WhatsApp Desktop em modo somente leitura. Não conecta aparelho extra, não usa API paralela, não manda suas conversas pra servidor nenhum."
+        },
+        {
+          "title": "A IA tria tudo.",
+          "text": "Quem espera quem, quão urgente é, quem é essa pessoa pra você. Tudo numa fila só, por prioridade. Quem faz é o seu Claude, na sua assinatura."
+        },
+        {
+          "title": "Você zera.",
+          "text": "O abre a conversa certa no WhatsApp e você responde lá, no Skydive. D tira da fila o que já resolveu, A arquiva o que não precisa de resposta."
+        }
+      ]
+    },
+    {
+      "__resolveType": "site/sections/Setup.tsx",
+      "kicker": "O que você precisa",
+      "title": "Dois apps que você já tem.",
+      "dim": "E um opcional.",
+      "items": [
+        {
+          "icon": "whatsapp",
+          "name": "WhatsApp Desktop",
+          "badge": "obrigatório",
+          "text": "O app oficial no Mac, ligado ao seu celular. É dele que o zapzero lê as conversas, só leitura.",
+          "href": "https://www.whatsapp.com/download",
+          "linkLabel": "Baixar"
+        },
+        {
+          "icon": "claude",
+          "name": "Claude Code",
+          "badge": "obrigatório",
+          "text": "Logado com a sua assinatura do Claude. Ele tria e classifica as conversas. Sem chave, sem conta nova, sem custo a mais. Prefere nada saindo do Mac? Use um modelo local no Ollama.",
+          "href": "https://claude.com/claude-code",
+          "linkLabel": "Instalar"
+        },
+        {
+          "icon": "openrouter",
+          "name": "OpenRouter",
+          "badge": "opcional",
+          "optional": true,
+          "text": "Uma chave libera o Jev, um classificador muito mais rápido e barato pra triar milhares de conversas (US$ 0,09 pra 1.600). Sem ela, o Claude tria tudo.",
+          "href": "https://openrouter.ai/keys",
+          "linkLabel": "Criar chave"
+        }
+      ],
+      "command": "# 1. Baixe zapzero.app e arraste pra Aplicativos\n# 2. Ajustes → Privacidade → Acesso Total ao Disco → zapzero\n# 3. No painel, \"Conectar ao Claude\" copia isto:\nclaude mcp add --scope user --transport http zapzero \\\n  http://127.0.0.1:8810/mcp --header \"Authorization: Bearer <token>\"",
+      "docsLabel": "Guia completo: instalar, permissões e atalhos",
+      "docsHref": "/pt/docs"
+    },
+    {
+      "__resolveType": "site/sections/Areas.tsx",
+      "kicker": "Tags",
+      "title": "Categorias dizem quando.",
+      "dim": "Tags dizem quem.",
+      "body": "Além de urgente, essa semana ou parada, cada conversa ganha uma tag com cor própria: cliente, contratação, família, alguém tentando te vender algo. Abre Clientes e vê só os clientes esperando você.",
+      "areas": [
+        {
+          "label": "Clientes",
+          "count": 15
+        },
+        {
+          "label": "Hiring",
+          "count": 14
+        },
+        {
+          "label": "Time",
+          "count": 19
+        },
+        {
+          "label": "Investidores",
+          "count": 23
+        },
+        {
+          "label": "Parceiros",
+          "count": 48
+        },
+        {
+          "label": "Família",
+          "count": 3
+        },
+        {
+          "label": "Amigos",
+          "count": 25
+        },
+        {
+          "label": "Casa e serviços",
+          "count": 17
+        },
+        {
+          "label": "Te vendendo algo",
+          "count": 5
+        },
+        {
+          "label": "Outros",
+          "count": 42
+        }
+      ],
+      "suggestionsLabel": "A IA sugere tags novas",
+      "suggestions": [
+        {
+          "label": "Reforma do apê",
+          "count": 6,
+          "reason": "Seis conversas com marceneiro, arquiteta e síndico sobre a mesma obra, hoje espalhadas entre Casa e Outros."
+        },
+        {
+          "label": "Eventos e palestras",
+          "count": 7,
+          "reason": "Vários convites e combinados de eventos, lives e painéis, sem tag própria."
+        }
+      ],
+      "note": "Uma vez por dia ela olha o que está pendente e propõe tags que as suas não cobrem. Aceitou, vira tag e ela reclassifica o resto.",
+      "acceptLabel": "Criar tag",
+      "dismissLabel": "Não"
+    },
+    {
       "__resolveType": "site/sections/Privacy.tsx",
       "kicker": "Privacidade",
       "title": "Suas conversas ficam no seu Mac.",
@@ -429,7 +363,7 @@
         },
         {
           "title": "Sem servidor nosso",
-          "text": "Não existe nuvem do zapzero com os seus chats. Só o trecho necessário vai pro seu Claude, na sua conta."
+          "text": "Não existe nuvem do zapzero com os seus chats. Só o trecho necessário vai pra IA que você escolheu: o seu Claude, ou o Jev com a sua chave."
         },
         {
           "title": "Ou nada sai mesmo",
@@ -437,52 +371,52 @@
         },
         {
           "title": "Nada é enviado sem você",
-          "text": "O zapzero não manda mensagem. Ele digita. Quem aperta Enter é você."
+          "text": "O zapzero não manda mensagem. Quem responde é você, no WhatsApp."
         }
       ]
     },
     {
       "__resolveType": "site/sections/Keyboard.tsx",
       "kicker": "No teclado",
-      "title": "Y, Y, Y. E, Y.",
+      "title": "O, D, A.",
       "dim": "Zerado antes do café esfriar.",
-      "sequence": "Y Y Y E Y",
-      "sequenceNote": "Responde, responde, responde, ajusta uma, responde. Sem tirar a mão do teclado.",
+      "sequence": "O D A J D",
+      "sequenceNote": "Abre, resolve, arquiva, próxima, resolve. Sem tirar a mão do teclado.",
       "shortcuts": [
-        {
-          "key": "Y",
-          "action": "Responder.",
-          "detail": "Abre a conversa no WhatsApp com o texto digitado. Você dá Enter."
-        },
-        {
-          "key": "E",
-          "action": "Editar.",
-          "detail": "Mexe no rascunho antes de mandar."
-        },
-        {
-          "key": "1–9",
-          "action": "Escolher.",
-          "detail": "Data, valor, sim ou não: toca na opção e a frase se reescreve sozinha."
-        },
         {
           "key": "O",
           "action": "Ir pra conversa.",
-          "detail": "Abre o chat no WhatsApp pra ver o contexto, sem digitar nada."
+          "detail": "Abre o chat certo no WhatsApp. Você responde lá."
         },
         {
-          "key": "R",
-          "action": "Novo rascunho.",
-          "detail": "Não gostou? A IA escreve outro."
+          "key": "D",
+          "action": "Resolvida.",
+          "detail": "Já respondeu? Sai da fila."
         },
         {
           "key": "A",
           "action": "Arquivar.",
-          "detail": "Não precisa de resposta."
+          "detail": "Não precisa de resposta. Arquiva no WhatsApp também."
+        },
+        {
+          "key": "S",
+          "action": "Pular.",
+          "detail": "Fica pra depois."
         },
         {
           "key": "I",
           "action": "Ignorar pra sempre.",
           "detail": "Os gifs de bom dia da tia-avó nunca mais aparecem."
+        },
+        {
+          "key": "J / K",
+          "action": "Próxima, anterior.",
+          "detail": "Anda pela fila."
+        },
+        {
+          "key": "/",
+          "action": "Buscar.",
+          "detail": "Qualquer conversa pelo nome."
         },
         {
           "key": "Z",
@@ -496,7 +430,7 @@
       "kicker": "Quanto custa",
       "title": "Já está pago.",
       "dim": "É a sua assinatura do Claude.",
-      "body": "O zapzero usa o Claude Code da sua máquina, então a sua assinatura do Claude cobre a triagem e os rascunhos. Quer triar milhares de conversas mais rápido? Uma chave da OpenRouter libera o Jev por frações de centavo.",
+      "body": "O zapzero usa o Claude Code da sua máquina, então a sua assinatura do Claude cobre a triagem. Quer triar milhares de conversas mais rápido? Uma chave da OpenRouter libera o Jev por frações de centavo.",
       "figures": [
         {
           "value": "R$ 0",
@@ -527,7 +461,7 @@
         },
         {
           "q": "Ele manda mensagem sozinho?",
-          "a": "<p>Nunca. Ele abre a conversa com o texto digitado e para aí. Quem aperta Enter é você. E o que é compromisso (data, valor, sim ou não) vem como escolha pra você decidir.</p>"
+          "a": "<p>Nunca. Ele abre a conversa certa e para aí. Quem responde é você, no WhatsApp.</p>"
         },
         {
           "q": "Como uso com o Claude?",
@@ -559,6 +493,10 @@
       "domain": "zapzero.dev",
       "links": [
         {
+          "label": "Desempenho",
+          "href": "#desempenho"
+        },
+        {
           "label": "Como funciona",
           "href": "#como-funciona"
         },
@@ -569,18 +507,6 @@
         {
           "label": "Tags",
           "href": "#areas"
-        },
-        {
-          "label": "Seu jeito",
-          "href": "#seu-jeito"
-        },
-        {
-          "label": "Agenda",
-          "href": "#agenda"
-        },
-        {
-          "label": "Desempenho",
-          "href": "#desempenho"
         },
         {
           "label": "Privacidade",

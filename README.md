@@ -2,7 +2,7 @@
 
 [![vibebook: sala do projeto](https://vibebook.dev/badge.svg)](https://vibebook.dev/b/c9b7866d4678)
 
-**Inbox zero for WhatsApp.** No bot, no ban risk, your chats never leave your Mac.
+**All your inboxes in one queue.** zapzero brings together, classifies and ranks the conversations from WhatsApp, Gmail and deco.chat, made for Skydive, plus [Parachute](https://zapzero.dev/en/parachute). No bot, no ban risk, your data stays on your Mac.
 
 Turn your WhatsApp Desktop into a local MCP for Claude, with a dedicated UX: a Mac app that runs the panel and an MCP server on your machine, so your Claude can read and help you sort your WhatsApp.
 
@@ -23,9 +23,7 @@ zapzero reads the WhatsApp Desktop app's own database on your Mac, **read-only**
 
 - **Categories by when:** Important or urgent · This week · Older than a week · You're waiting on them · Groups · Cleanup.
 - **Areas by who:** Clients, Hiring, Team, Investors, Partners, Family, Friends, Home & services, Selling to you, Other. Once a day the AI suggests new areas from your pending chats ("Apartment renovation", "Events & talks"); accept one and it becomes a triage choice.
-- **Your voice ("Seu jeito").** After the first scan the AI reads ~150 of your own messages, your 40 busiest chats and the groups you write in most, and writes who you are, one editable field per topic (where you live, work, family, people who matter, current projects, routine, languages), plus a guide to how you write. Accept or edit each part; triage uses it to know who's who and every draft follows your tone.
 - **Performance ("Desempenho").** Week by week over the last 13: how often you answered within 24 h, how long you typically take, who never got an answer, split by saved contacts, strangers and groups. Computed from the snapshot, no AI. A "turn" is a message that arrives after you spoke and after an hour of silence, so a live back-and-forth counts once.
-- **Calendar, through your own Claude.** When a reply names a time ("14h30 fica bom"), the panel offers "create the event in my calendar" (on by default, `C` toggles). After you press Y, zapzero runs your Claude Code headless (`claude -p`) with exactly one tool allowed, your calendar connector's create-event, and the event lands in your calendar. If the other person wrote an e-mail in the chat, the panel offers to invite it (you see the address before Y; the server only accepts addresses that appear in that chat), with a Meet link. No e-mail yet? One click adds "Me passa seu e-mail que te mando o convite?" to the reply, and when they answer with it the chat shows "Adicionar <e-mail> no convite": your Claude adds them to the same event (only the update-event tool allowed). zapzero holds no calendar credentials. Settings: `ZAP_CLAUDE`, `ZAP_CALENDAR_TOOL`, `ZAP_AGENT_MODEL`.
 - **Use it from Claude.** `bun run setup` links a Claude Code skill: ask Claude "who's waiting on me?", "how fast did I answer this month?" or "I live in Rio, fix my profile", and it calls zapzero locally through `bun run zap api …`. No MCP server or token to configure (there is a local one too, below).
 - **Daily review:** per chat, what put it in its list (facts apart from inferences, with probabilities), context, what they asked, what you still owe, the decision and what is at stake, the tone (productive, incomplete, resigned, cynical, or "not enough evidence") and the signals behind it. **Decisões pendentes** lists every open decision. Nothing the chat doesn't show is filled in.
 - **Keyboard flow:** `O` open in WhatsApp · `A` archive (leaves the list only once WhatsApp shows it archived; otherwise it stays, in red, with the reason and a retry) · `J`/`K` next/previous · `D` resolved · `S` skip · `I` ignore this person forever · `Z` undo.
@@ -66,9 +64,8 @@ macOS blocks other apps' data until you allow it. If setup says it can't read Wh
 
 Open `http://127.0.0.1:8810/?t=<token>` (the token is in `$ZAP_DATA/token`). Then:
 
-1. Check **Seu jeito** in the sidebar: accept or edit who you are and how you write.
-2. Start at **Importante ou urgente**: `Y`, `Y`, `Y`, `E`, `Y`.
-3. Press `I` on people you never want to see again.
+1. Start at **Importante ou urgente**: `O` opens the chat in WhatsApp and you reply there, `D` when it's resolved, `A` to archive.
+2. Press `I` on people you never want to see again.
 
 From your phone or another computer, put it on your private [Tailscale](https://tailscale.com) network (never Funnel):
 
@@ -107,7 +104,7 @@ Settings live in `.env` (see `.env.example`): models, port, refresh interval, da
 ```sh
 launchctl bootout gui/$(id -u)/dev.zapzero.server
 rm ~/Library/LaunchAgents/dev.zapzero.server.plist ~/.claude/skills/zapzero
-rm -r ~/Library/Application\ Support/zap    # your snapshots, drafts and decisions
+rm -r ~/Library/Application\ Support/zap    # your snapshots and decisions
 ```
 
 ## How it works

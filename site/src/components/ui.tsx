@@ -23,23 +23,6 @@ export function Head({
 	);
 }
 
-/** Highlights the [bracketed] parts of a draft: the commitments left for you to fill. */
-export function Draft({ text }: { text: string }) {
-	return (
-		<>
-			{text.split(/(\[[^\]]*\])/).map((part, i) =>
-				part.startsWith("[") && part.endsWith("]") ? (
-					<mark key={i} className="fill">
-						{part}
-					</mark>
-				) : (
-					part
-				),
-			)}
-		</>
-	);
-}
-
 export function Key({ children, big }: { children: ReactNode; big?: boolean }) {
 	return <kbd className={big ? "key big" : "key"}>{children}</kbd>;
 }

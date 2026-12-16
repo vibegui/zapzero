@@ -533,30 +533,6 @@ button.btn {
   padding: 16px 22px 18px;
   border-top: 1px solid var(--line);
 }
-.m-draft-l {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-.m-draft-l::before {
-  content: "✦ ";
-}
-.m-draft p {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1.5px solid var(--accent);
-  background: var(--bg);
-  font-size: 14.5px;
-  line-height: 1.5;
-}
-.fill {
-  background: var(--fill);
-  color: var(--fill-ink);
-  border-radius: 4px;
-  padding: 0 3px;
-  font-weight: 600;
-}
 .m-keys {
   display: flex;
   flex-wrap: wrap;
@@ -1072,7 +1048,7 @@ button.btn {
   background: var(--sunken);
 }
 
-/* ---- seu jeito ---- */
+/* ---- mock card + numbered steps (desempenho) ---- */
 .voice-mock {
   padding: 28px;
   border-radius: 20px;
@@ -1085,52 +1061,10 @@ button.btn {
   font-size: 22px;
   letter-spacing: -0.02em;
 }
-.voice-note {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 14px;
-}
 .voice-label {
   margin: 20px 0 8px;
   font-size: 13px;
   font-weight: 600;
-}
-.voice-box {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--ink);
-}
-.voice-guide {
-  list-style: none;
-  margin: 0;
-  font: 13px/1.6 var(--mono);
-}
-.voice-guide li::before {
-  content: "- ";
-  color: var(--faint);
-}
-.voice-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 18px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.voice-actions .accept {
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.voice-actions .reread {
-  padding: 7px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  color: var(--muted);
 }
 .voice-steps {
   list-style: none;
@@ -1158,9 +1092,6 @@ button.btn {
   margin-top: 8px;
   color: var(--muted);
   font-size: 16px;
-}
-.voice-box {
-  white-space: pre-line;
 }
 .credit {
   margin-top: 18px;
@@ -1331,79 +1262,6 @@ button.btn {
   .setup {
     grid-template-columns: 1fr;
   }
-}
-
-/* ---- agenda ---- */
-.cal-mock {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--sunken);
-  font-size: 15px;
-}
-.cal-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-size: 14px;
-}
-.cal-toggle .sw {
-  flex: none;
-  width: 30px;
-  height: 18px;
-  border-radius: 9px;
-  background: var(--accent);
-  position: relative;
-}
-.cal-toggle .sw::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-}
-.cal-guest {
-  font-size: 13px;
-  color: var(--muted);
-  padding-left: 4px;
-}
-.cal-event {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 8px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-.cal-event svg {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-}
-.cal-event b {
-  display: block;
-  font-size: 15px;
-}
-.cal-event span {
-  font-size: 13px;
-  color: var(--muted);
-}
-.cal-note {
-  margin-top: 20px;
 }
 
 /* ---- docs ---- */
@@ -1744,5 +1602,59 @@ button.btn {
   .pc-title,
   .pc-sub {
     animation: none;
+  }
+}
+
+/* ---- desempenho: the proof, right under the hero ---- */
+.perf-band {
+  background: var(--accent-soft);
+  padding-bottom: clamp(72px, 10vw, 128px);
+}
+.perf-band .block {
+  padding-top: clamp(64px, 9vw, 112px);
+}
+.perf-band .kicker {
+  color: var(--hot);
+}
+.perf-band .title {
+  /* same scale as the hero title */
+  font-size: clamp(38px, 5.4vw, 72px);
+  line-height: 0.95;
+  max-width: 22ch;
+}
+.perf-band .title .dim {
+  color: var(--accent);
+  opacity: 0.55;
+}
+.perf-band .areas {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+}
+.perf-band .voice-mock {
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 28px;
+}
+.perf-band .perf-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.perf-band .perf-kpi .v {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+.perf-band .perf-kpi:first-child .v {
+  color: var(--hot);
+}
+@media (max-width: 860px) {
+  .perf-band .areas {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .perf-band .perf-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

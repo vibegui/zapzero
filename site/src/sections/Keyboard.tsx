@@ -19,7 +19,7 @@ export interface Props {
 	dim?: string;
 	/**
 	 * @title Sequência em destaque
-	 * @description Teclas separadas por espaço, ex.: Y Y Y E Y
+	 * @description Teclas separadas por espaço, ex.: O D A
 	 */
 	sequence?: string;
 	/** @title Legenda da sequência */
@@ -30,9 +30,9 @@ export interface Props {
 
 export default function Keyboard({
 	kicker = "No teclado",
-	title = "Y, Y, Y.",
+	title = "O, D, A.",
 	dim = "",
-	sequence = "Y Y Y E Y",
+	sequence = "O D A",
 	sequenceNote = "",
 	shortcuts = [],
 }: Props) {

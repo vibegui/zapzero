@@ -1,5 +1,5 @@
 import { tagStyle } from "~/components/tagHue";
-import { Draft, Key } from "~/components/ui";
+import { Key } from "~/components/ui";
 
 /** @titleBy label */
 export interface Category {
@@ -38,14 +38,10 @@ export interface Message {
 }
 
 export interface Labels {
-	/** @title "rascunho pronto" */
-	draftReady?: string;
-	/** @title Título do rascunho */
-	draftTitle?: string;
-	/** @title Botão responder */
-	reply?: string;
-	/** @title Botão editar */
-	edit?: string;
+	/** @title Botão abrir */
+	open?: string;
+	/** @title Botão resolvida */
+	done?: string;
 	/** @title Botão arquivar */
 	archive?: string;
 	/** @title Botão ignorar */
@@ -53,10 +49,8 @@ export interface Labels {
 }
 
 const PT: Required<Labels> = {
-	draftReady: "rascunho pronto",
-	draftTitle: "Rascunho no seu jeito de escrever",
-	reply: "Responder no WhatsApp",
-	edit: "Editar",
+	open: "Abrir no WhatsApp",
+	done: "Resolvida",
 	archive: "Arquivar",
 	ignore: "Ignorar sempre",
 };
@@ -70,11 +64,6 @@ export interface Props {
 	rows?: Row[];
 	/** @title Mensagens da conversa aberta */
 	messages?: Message[];
-	/**
-	 * @title Rascunho da IA
-	 * @description Use [colchetes] para o que a pessoa deve preencher
-	 */
-	draft?: string;
 	/** @title Nota de custo (rodapé da barra lateral) */
 	costNote?: string;
 	/** @title Rótulos da interface */
@@ -87,7 +76,6 @@ export default function PanelMock({
 	categories = [],
 	rows = [],
 	messages = [],
-	draft = "",
 	costNote = "",
 	labels = {},
 }: Props) {
@@ -147,8 +135,7 @@ export default function PanelMock({
 											<span className="tag-chip" style={tagStyle(tags.indexOf(r.tag))}>
 												{r.tag}
 											</span>
-										) : null}{" "}
-										{l.draftReady}
+										) : null}
 									</div>
 								</div>
 							))}
@@ -177,16 +164,12 @@ export default function PanelMock({
 								))}
 							</div>
 							<div className="m-draft">
-								<div className="m-draft-l">{l.draftTitle}</div>
-								<p>
-									<Draft text={draft} />
-								</p>
 								<div className="m-keys">
 									<span className="go">
-										{l.reply} <Key>Y</Key>
+										{l.open} <Key>O</Key>
 									</span>
 									<span>
-										{l.edit} <Key>E</Key>
+										{l.done} <Key>D</Key>
 									</span>
 									<span>
 										{l.archive} <Key>A</Key>

@@ -38,10 +38,6 @@
           "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
           "namespace": "site"
         },
-        "site/sections/Calendar.tsx": {
-          "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-          "namespace": "site"
-        },
         "site/sections/Setup.tsx": {
           "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
           "namespace": "site"
@@ -60,10 +56,6 @@
         },
         "site/sections/Performance.tsx": {
           "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
-          "namespace": "site"
-        },
-        "site/sections/Voice.tsx": {
-          "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
           "namespace": "site"
         },
         "website/sections/Rendering/Lazy.tsx": {
@@ -1072,10 +1064,6 @@
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
               },
               {
-                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-              },
-              {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
               },
@@ -1094,10 +1082,6 @@
               {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-              },
-              {
-                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
               }
             ]
           }
@@ -1406,10 +1390,6 @@
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
                     },
                     {
-                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-                    },
-                    {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
                     },
@@ -1428,10 +1408,6 @@
                     {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-                    },
-                    {
-                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
                     }
                   ]
                 }
@@ -1501,10 +1477,6 @@
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
               },
               {
-                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-              },
-              {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
               },
@@ -1523,10 +1495,6 @@
               {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-              },
-              {
-                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
               },
               {
                 "$ref": "#/definitions/d2Vic2l0ZS9zZWN0aW9ucy9SZW5kZXJpbmcvTGF6eS50c3g="
@@ -1592,10 +1560,6 @@
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
                     },
                     {
-                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-                    },
-                    {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
                     },
@@ -1614,10 +1578,6 @@
                     {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-                    },
-                    {
-                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
                     },
                     {
                       "$ref": "#/definitions/d2Vic2l0ZS9zZWN0aW9ucy9SZW5kZXJpbmcvTGF6eS50c3g="
@@ -1713,10 +1673,6 @@
                                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
                               },
                               {
-                                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-                                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-                              },
-                              {
                                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
                                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
                               },
@@ -1735,10 +1691,6 @@
                               {
                                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
                                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-                              },
-                              {
-                                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-                                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
                               },
                               {
                                 "$ref": "#/definitions/d2Vic2l0ZS9zZWN0aW9ucy9SZW5kZXJpbmcvTGF6eS50c3g="
@@ -2001,7 +1953,7 @@
             "type": "string",
             "nullable": true,
             "title": "Sequência em destaque",
-            "description": "Teclas separadas por espaço, ex.: Y Y Y E Y"
+            "description": "Teclas separadas por espaço, ex.: O D A"
           },
           "sequenceNote": {
             "type": "string",
@@ -2424,12 +2376,6 @@
             "nullable": true,
             "title": "Mensagens da conversa aberta"
           },
-          "draft": {
-            "type": "string",
-            "nullable": true,
-            "title": "Rascunho da IA",
-            "description": "Use [colchetes] para o que a pessoa deve preencher"
-          },
           "costNote": {
             "type": "string",
             "nullable": true,
@@ -2438,25 +2384,15 @@
           "labels": {
             "type": "object",
             "properties": {
-              "draftReady": {
+              "open": {
                 "type": "string",
                 "nullable": true,
-                "title": "\"rascunho pronto\""
+                "title": "Botão abrir"
               },
-              "draftTitle": {
+              "done": {
                 "type": "string",
                 "nullable": true,
-                "title": "Título do rascunho"
-              },
-              "reply": {
-                "type": "string",
-                "nullable": true,
-                "title": "Botão responder"
-              },
-              "edit": {
-                "type": "string",
-                "nullable": true,
-                "title": "Botão editar"
+                "title": "Botão resolvida"
               },
               "archive": {
                 "type": "string",
@@ -2703,105 +2639,6 @@
               "site/sections/Footer.tsx"
             ],
             "default": "site/sections/Footer.tsx"
-          }
-        }
-      },
-      "c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props": {
-        "type": "object",
-        "properties": {
-          "kicker": {
-            "type": "string",
-            "nullable": true,
-            "title": "Rótulo"
-          },
-          "title": {
-            "type": "string",
-            "nullable": true,
-            "title": "Título"
-          },
-          "dim": {
-            "type": "string",
-            "nullable": true,
-            "title": "Segunda linha (mais clara)"
-          },
-          "incoming": {
-            "type": "string",
-            "nullable": true,
-            "title": "Mensagem que chegou (fictícia)"
-          },
-          "reply": {
-            "type": "string",
-            "nullable": true,
-            "title": "Sua resposta (fictícia)"
-          },
-          "toggle": {
-            "type": "string",
-            "nullable": true,
-            "title": "Interruptor do evento"
-          },
-          "guest": {
-            "type": "string",
-            "nullable": true,
-            "title": "Convidado"
-          },
-          "event": {
-            "type": "string",
-            "nullable": true,
-            "title": "Evento criado"
-          },
-          "eventNote": {
-            "type": "string",
-            "nullable": true,
-            "title": "Detalhe do evento"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "title": {
-                  "type": "string",
-                  "title": "Título"
-                },
-                "text": {
-                  "type": "string",
-                  "title": "Texto"
-                }
-              },
-              "required": [
-                "title",
-                "text"
-              ],
-              "titleBy": "title"
-            },
-            "nullable": true,
-            "title": "Passos"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "title": "Nota (o que precisa)"
-          }
-        }
-      },
-      "c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=": {
-        "title": "site/sections/Calendar.tsx",
-        "type": "object",
-        "allOf": [
-          {
-            "$ref": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-          }
-        ],
-        "required": [
-          "__resolveType"
-        ],
-        "properties": {
-          "__resolveType": {
-            "type": "string",
-            "enum": [
-              "site/sections/Calendar.tsx"
-            ],
-            "default": "site/sections/Calendar.tsx"
           }
         }
       },
@@ -3276,113 +3113,6 @@
           }
         }
       },
-      "c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props": {
-        "type": "object",
-        "properties": {
-          "kicker": {
-            "type": "string",
-            "nullable": true,
-            "title": "Rótulo"
-          },
-          "title": {
-            "type": "string",
-            "nullable": true,
-            "title": "Título"
-          },
-          "dim": {
-            "type": "string",
-            "nullable": true,
-            "title": "Segunda linha (mais clara)"
-          },
-          "screenTitle": {
-            "type": "string",
-            "nullable": true,
-            "title": "Nome da tela no mock"
-          },
-          "screenNote": {
-            "type": "string",
-            "nullable": true,
-            "title": "Nota da tela no mock"
-          },
-          "profileLabel": {
-            "type": "string",
-            "nullable": true,
-            "title": "Rótulo \"quem é você\""
-          },
-          "profile": {
-            "type": "string",
-            "nullable": true,
-            "title": "Perfil de exemplo (fictício)"
-          },
-          "voiceLabel": {
-            "type": "string",
-            "nullable": true,
-            "title": "Rótulo \"como você escreve\""
-          },
-          "voice": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "nullable": true,
-            "title": "Guia de tom de exemplo, um tópico por item (fictício)"
-          },
-          "accept": {
-            "type": "string",
-            "nullable": true,
-            "title": "Botão aceitar"
-          },
-          "reread": {
-            "type": "string",
-            "nullable": true,
-            "title": "Botão ler de novo"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "title": {
-                  "type": "string",
-                  "title": "Título"
-                },
-                "text": {
-                  "type": "string",
-                  "title": "Texto"
-                }
-              },
-              "required": [
-                "title",
-                "text"
-              ],
-              "titleBy": "title"
-            },
-            "nullable": true,
-            "title": "Passos"
-          }
-        }
-      },
-      "c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=": {
-        "title": "site/sections/Voice.tsx",
-        "type": "object",
-        "allOf": [
-          {
-            "$ref": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
-          }
-        ],
-        "required": [
-          "__resolveType"
-        ],
-        "properties": {
-          "__resolveType": {
-            "type": "string",
-            "enum": [
-              "site/sections/Voice.tsx"
-            ],
-            "default": "site/sections/Voice.tsx"
-          }
-        }
-      },
       "__SECTION_REF__": {
         "title": "Section",
         "anyOf": [
@@ -3422,10 +3152,6 @@
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
           },
           {
-            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-          },
-          {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
           },
@@ -3444,10 +3170,6 @@
           {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-          },
-          {
-            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
           },
           {
             "$ref": "#/definitions/d2Vic2l0ZS9zZWN0aW9ucy9SZW5kZXJpbmcvTGF6eS50c3g="
@@ -3509,10 +3231,6 @@
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
           },
           {
-            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9DYWxlbmRhci50c3g=",
-            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0NhbGVuZGFyLnRzeA==@Props"
-          },
-          {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9TZXR1cC50c3g=",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1NldHVwLnRzeA==@Props"
           },
@@ -3531,10 +3249,6 @@
           {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9QZXJmb3JtYW5jZS50c3g=",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1BlcmZvcm1hbmNlLnRzeA==@Props"
-          },
-          {
-            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Wb2ljZS50c3g=",
-            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL1ZvaWNlLnRzeA==@Props"
           },
           {
             "$ref": "#/definitions/d2Vic2l0ZS9zZWN0aW9ucy9SZW5kZXJpbmcvTGF6eS50c3g="

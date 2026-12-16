@@ -11,9 +11,9 @@ const FONT =
 	'@font-face{font-family:"Inter Variable";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format("woff2")}' +
 	'@font-face{font-family:Phudu;font-style:normal;font-weight:300 900;font-display:swap;src:url(/fonts/phudu-latin.woff2) format("woff2")}';
 
-const TITLE = "zapzero · Inbox zero pro WhatsApp";
+const TITLE = "zapzero · Todos os seus inboxes numa fila só";
 const DESCRIPTION =
-	"Zere o WhatsApp. A IA tria cada conversa e rascunha a resposta no seu jeito de escrever. Sem bot, sem risco, sem sair do seu Mac.";
+	"Centraliza, classifica e ordena as conversas de todos os seus inboxes: WhatsApp, Gmail e deco.chat. Feito pro Skydive, com o Parachute junto.";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 	head: ({ matches }) => {
