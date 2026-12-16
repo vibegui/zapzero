@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { MODE_LABEL, type Mode } from "../server/parachute.ts";
 import { api, type Parachute } from "./api.ts";
+import { COLUMN } from "./app.tsx";
 
 export const clock = (ms: number) => {
 	const s = Math.floor(ms / 1000);
@@ -129,7 +130,7 @@ export function ParachuteHud() {
 export function ParachuteScreen() {
 	const q = useQuery({ queryKey: ["parachute"], queryFn: api.parachute, refetchInterval: 1000 });
 	return (
-		<div className="flex-1 overflow-y-auto p-6">
+		<div className={`${COLUMN} overflow-y-auto py-6`}>
 			<h1 className="text-[34px]">Parachute</h1>
 			<p className="mt-1 text-sm text-muted">
 				O tempo da sessão do Skydive (só conta com o Mac em uso) e quanto da cota da semana resta.

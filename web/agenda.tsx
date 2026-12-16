@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import { CalendarDays, Check, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Inbox } from "./api.ts";
-import { useInbox } from "./app.tsx";
+import { COLUMN, useInbox } from "./app.tsx";
 import { locale, t, tf } from "./i18n.ts";
 
 type P = Inbox["proposals"][number];
@@ -19,9 +19,15 @@ const when = (start: string) =>
 		minute: "2-digit",
 	});
 
+/** Pendências without what the "sem evento" block above already shows: each meeting once per screen. */
+export const agendaList = (inbox: Inbox) => {
+	const missed = new Set(inbox.semEvento.map((m) => m.msg));
+	return inbox.proposals.filter((p) => !missed.has(p.msg));
+};
+
 export function AgendaScreen() {
 	const inbox = useInbox();
-	const list = inbox.data?.proposals ?? [];
+	const list = inbox.data ? agendaList(inbox.data) : [];
 	const pending = list.filter((p) => p.status === "pending");
 	const rest = list.filter((p) => p.status !== "pending");
 	const qc = useQueryClient();
@@ -33,7 +39,7 @@ export function AgendaScreen() {
 		return () => clearInterval(t);
 	}, [booking, qc]);
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
+		<section className={`${COLUMN} overflow-y-auto py-8`}>
 			<h1 className="text-[34px]">{t("Pendências")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{t(

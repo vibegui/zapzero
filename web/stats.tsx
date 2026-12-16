@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Week, Who } from "../server/stats.ts";
 import { api, type Stats } from "./api.ts";
+import { COLUMN } from "./app.tsx";
 import { lang, locale, t, tf } from "./i18n.ts";
 
 const SERIES: { who: Who; label: string; color: string }[] = [
@@ -63,7 +64,7 @@ function Body({ s }: { s: Stats }) {
 	const usageWeeks = weeks;
 	const series = SERIES.map((x) => ({ ...x, label: t(x.label) }));
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-5xl overflow-y-auto px-6 py-6">
+		<section className={`${COLUMN} overflow-y-auto py-6`}>
 			<h1 className="text-[34px]">{t("Desempenho")}</h1>
 			<p className="mt-1 mb-5 text-sm text-muted">
 				{t(

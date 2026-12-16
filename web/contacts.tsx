@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { Check, Loader2, Plus, Search, Star, X } from "lucide-react";
 import { useState } from "react";
 import { api, type Person } from "./api.ts";
+import { COLUMN } from "./app.tsx";
 import { t, tf } from "./i18n.ts";
 
 const SOURCE: Record<string, string> = {
@@ -45,7 +46,7 @@ export function ContactsScreen() {
 	).length;
 
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
+		<section className={`${COLUMN} overflow-y-auto py-8`}>
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
 					<h1 className="text-[34px]">{t("Contatos e e-mails")}</h1>

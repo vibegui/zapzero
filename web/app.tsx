@@ -44,6 +44,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { PROFILE_TOPICS, type Profile } from "../server/profile.ts";
+import { agendaList } from "./agenda.tsx";
 import {
 	ago,
 	api,
@@ -84,11 +85,23 @@ const open = (pk: number, bg = false) => {
 	openedAt = Date.now();
 	api.open(pk, bg).catch(() => {});
 };
-/** the owner's click or O on an item outside the lists (the "sem evento" block) */
-export const openChat = (pk: number) => open(pk);
-
 export const useInbox = () =>
 	useQuery({ queryKey: ["inbox"], queryFn: api.inbox, refetchInterval: 30_000, enabled: !!TOKEN });
+
+/** The owner's click or O on an item outside the lists (the "sem evento" block): the chat in WhatsApp,
+ * the panel back in front, and the chat picked in its list's review pane when it is in one. */
+export function useOpenChat() {
+	const navigate = useNavigate();
+	const inbox = useInbox();
+	return (pk: number) => {
+		const cat = inbox.data?.categories.find((c) => c.items.some((i) => i.pk === pk))?.id;
+		if (cat) navigate({ to: "/c/$cat", params: { cat }, search: { pk } });
+		open(pk, true);
+	};
+}
+
+/** The one reading column: single-column screens and the "sem evento" block above them share it. */
+export const COLUMN = "mx-auto w-full min-w-0 max-w-3xl px-6";
 
 // Mobile first: a narrow window (the app beside WhatsApp, or a phone) shows one screen at a time.
 const NARROW = "(max-width: 767px)";
@@ -187,7 +200,8 @@ export function Shell() {
 					</nav>
 				</div>
 				{/* above every list: a meeting the owner confirmed with no calendar event is the one thing not to miss */}
-				<MissedBlock />
+				{/* list screens (list + review pane) span the whole width, and so does the block there */}
+				<MissedBlock wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
@@ -394,7 +408,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					<CalendarDays className="size-4" />
 					<span className="flex-1 whitespace-nowrap">{t("Pendências")}</span>
 					<span className="text-xs tabular-nums text-faint">
-						{inbox?.proposals.filter((p) => p.status === "pending").length || ""}
+						{inbox ? agendaList(inbox).filter((p) => p.status === "pending").length || "" : ""}
 					</span>
 				</Link>
 				{/* above: what needs you (views across the lists). Below: where each chat is */}
@@ -1529,7 +1543,7 @@ export function Done() {
 		},
 	});
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-6">
+		<section className={`${COLUMN} overflow-y-auto py-6`}>
 			<h1 className="mb-5 text-[34px]">{t("Feitas")}</h1>
 			<ul className="divide-y divide-line rounded-xl border border-line bg-panel">
 				{list.data?.map((d) => (
@@ -1624,7 +1638,7 @@ export function VoiceScreen() {
 	const field =
 		"mt-1.5 w-full resize-y rounded-xl border border-line bg-panel px-4 py-2.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-accent";
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
+		<section className={`${COLUMN} overflow-y-auto py-8`}>
 			<h1 className="text-[34px]">{t("Seu perfil")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{v.state === "suggested"

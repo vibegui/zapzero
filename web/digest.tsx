@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { api } from "./api.ts";
+import { COLUMN } from "./app.tsx";
 import { locale, t, tf } from "./i18n.ts";
 
 const LEVEL = ["ruído", "leve", "vale ler", "precisa de você"];
@@ -21,7 +22,7 @@ export function DigestScreen() {
 	const d = q.data?.digest;
 	const running = q.data?.running || make.isPending;
 	return (
-		<section className="mx-auto w-full min-w-0 max-w-3xl overflow-y-auto px-6 py-8">
+		<section className={`${COLUMN} overflow-y-auto py-8`}>
 			<div className="flex items-start gap-4">
 				<div className="flex-1">
 					<h1 className="text-[34px]">{t("Resumo dos grupos")}</h1>
