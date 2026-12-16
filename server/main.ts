@@ -874,6 +874,8 @@ app.get("/api/items/:src", (c) => {
 });
 const ItemRef = z.object({ key: z.string().min(3).max(300), rev: z.string().max(100) });
 const SUPERHUMAN = "/Applications/Superhuman.app";
+/** a deco.chat room link as the desktop app's own: https://chat.decocms.com/b/<room>?t=<thread> → decochat://b/<room>?t=<thread> */
+const deskLink = (url: string) => url.replace(/^https:\/\/[^/]+\/(?=b\/)/, "decochat://");
 // opens the item in its own app by the link the source gave (never one from the request).
 // via superhuman: a Gmail thread opens in Superhuman (its web link, handed to the app), else Gmail web.
 app.post("/api/items/open", async (c) => {
@@ -887,7 +889,9 @@ app.post("/api/items/open", async (c) => {
 	if (p.data.via === "superhuman" && it.src === "gmail" && email && existsSync(SUPERHUMAN))
 		await Bun.spawn(["open", "-b", "com.superhuman.electron", gmailSrc.superhumanUrl(email, it.id)])
 			.exited;
-	else await Bun.spawn(["open", it.url]).exited;
+	else if (it.src === "deco" && (await Bun.spawn(["open", deskLink(it.url)]).exited) === 0) {
+		// the deco.chat desktop app took it (decochat://b/<room>?t=<thread>); no app: the web link below
+	} else await Bun.spawn(["open", it.url]).exited;
 	void placeFront();
 	return c.json({ ok: true });
 });
