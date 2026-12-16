@@ -16,10 +16,14 @@ function run(argv) {
 	let screen = $.NSScreen.mainScreen;
 	let zap = null;
 	const zp = se.processes.byName(argv[1]);
-	if (zp.exists() && zp.windows.length) {
-		const [zx, zy] = zp.windows[0].position();
-		const [zw, zh] = zp.windows[0].size();
-		zap = { x: zx, y: zy, w: zw, h: zh };
+	// the panel is zapzero's biggest window; windows[0] can be the small Parachute HUD
+	for (let i = 0; zp.exists() && i < zp.windows.length; i++) {
+		const [zx, zy] = zp.windows[i].position();
+		const [zw, zh] = zp.windows[i].size();
+		if (!zap || zw * zh > zap.w * zap.h) zap = { x: zx, y: zy, w: zw, h: zh };
+	}
+	if (zap) {
+		const { x: zx, y: zy, w: zw, h: zh } = zap;
 		const cx = zx + zw / 2, cy = top - (zy + zh / 2);
 		for (let i = 0; i < screens.count; i++) {
 			const f = screens.objectAtIndex(i).frame;
@@ -42,6 +46,8 @@ function run(argv) {
 	const [pw, ph] = win.size();
 	const near = (a, b) => Math.abs(a - b) < 4;
 	if (near(px, x) && near(py, y) && near(pw, w) && near(ph, h)) return "OK";
+	// already on the left of zapzero's screen and clear of the panel: the owner's placement, leave it
+	if (zap && px >= v.origin.x - 4 && px + pw <= zap.x + 4 && px + pw / 2 < v.origin.x + v.size.width / 2 && pw > 300) return "OK";
 	win.position = [x, y];
 	win.size = [w, h];
 	return "MOVED";
