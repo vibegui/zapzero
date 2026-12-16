@@ -24,6 +24,9 @@ export default defineConfig({
 		},
 	],
 	resolve: { alias: { "@": path.resolve(__dirname, "./web") } },
-	server: { port: 5188, proxy: { "/api": "http://127.0.0.1:8810" } },
+	server: {
+		port: 5188,
+		proxy: { "/api": "http://127.0.0.1:8810", "/skydive.json": "http://127.0.0.1:8810" },
+	},
 	build: { outDir: "dist", emptyOutDir: true },
 });

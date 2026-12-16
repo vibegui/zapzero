@@ -5,13 +5,16 @@ import {
 	Archive,
 	ArrowLeft,
 	BookUser,
+	Bot,
 	CalendarDays,
 	CalendarX,
 	ChartLine,
 	Check,
 	CheckCheck,
+	ChevronDown,
 	ChevronsUpDown,
 	Clock3,
+	Copy,
 	ExternalLink,
 	Flame,
 	Hourglass,
@@ -133,8 +136,10 @@ export function Shell() {
 	const seen = useRef(Date.now() - 30_000);
 	useEffect(() => {
 		const g = goto.data;
-		if (!g?.pk || g.at <= seen.current) return;
+		if (!g || (!g.pk && !g.to) || g.at <= seen.current) return;
 		seen.current = g.at;
+		// `panel {screen}`: a screen or source, from the server's allowlist
+		if (g.to) return void navigate({ to: g.to as "/" });
 		const cat =
 			inbox.data?.categories.find((c) => c.items.some((i) => i.pk === g.pk))?.id ?? "urgente";
 		navigate({ to: "/c/$cat", params: { cat }, search: { pk: g.pk } });
@@ -487,6 +492,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					)}
 				</Link>
 			</div>
+			<SkydiveNotice />
 			<div className="space-y-2 border-t border-line px-5 py-4 text-xs text-faint">
 				<ConnectClaude />
 				<div className="flex items-center justify-between">
@@ -519,6 +525,61 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 		</nav>
 	);
 }
+
+/** "Para o agente Skydive": plain text an agent reads off the screen (OCR or accessibility). Paths, never the token. */
+function SkydiveNotice() {
+	const [done, setDone] = useState(false);
+	const n = useQuery({
+		queryKey: ["skydive", lang()],
+		queryFn: () => fetch(`skydive.json?lang=${lang()}`).then((r) => r.json() as Promise<Notice>),
+		staleTime: Number.POSITIVE_INFINITY,
+	}).data;
+	if (!n) return null;
+	return (
+		<details
+			open
+			className="group border-t border-line px-4 py-3 text-[11px] leading-snug text-muted"
+		>
+			<summary className="display flex cursor-pointer list-none items-center gap-1.5 text-[13px] text-ink">
+				<Bot className="size-3.5 text-accent" />
+				<span className="flex-1">{n.title}</span>
+				<ChevronDown className="size-3.5 text-faint group-open:rotate-180" />
+			</summary>
+			<div className="mt-2 space-y-1.5 select-text">
+				<p className="font-mono text-ink">{n.url}</p>
+				<p className="[overflow-wrap:anywhere]">{n.auth}</p>
+				<pre className="overflow-x-auto rounded-md bg-panel px-2 py-1.5 font-mono text-[10px] text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">
+					{n.config}
+				</pre>
+				<p className="[overflow-wrap:anywhere]">{n.cli}</p>
+				<p>{n.can}</p>
+				<button
+					type="button"
+					onClick={() =>
+						navigator.clipboard
+							.writeText([n.title, n.url, n.auth, n.config, n.cli, n.can].join("\n"))
+							.then(() => {
+								setDone(true);
+								setTimeout(() => setDone(false), 2500);
+							})
+					}
+					className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-ink hover:brightness-110"
+				>
+					<Copy className="size-3" />
+					{done ? t("Copiado") : t("Copiar instruções")}
+				</button>
+			</div>
+		</details>
+	);
+}
+type Notice = {
+	title: string;
+	url: string;
+	auth: string;
+	config: string;
+	cli: string;
+	can: string;
+};
 
 /** Copies a prompt for the owner's Claude: read llms.txt and install the skill. No token, nothing to run. */
 function ConnectClaude() {

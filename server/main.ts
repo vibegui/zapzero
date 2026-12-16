@@ -1,6 +1,7 @@
 // zapzero: one local process. CLI for the pipeline, and `serve` for the API + panel on 127.0.0.1.
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { z } from "zod";
@@ -17,7 +18,7 @@ import {
 } from "./calendar.ts";
 import { emailsFor } from "./contacts.ts";
 import * as emails from "./emails.ts";
-import { PORT, REFRESH_MIN, TOKEN } from "./env.ts";
+import { DATA, PORT, REFRESH_MIN, TOKEN } from "./env.ts";
 import {
 	buildInbox,
 	CATEGORIES,
@@ -27,7 +28,7 @@ import {
 	type PendingInvite,
 	rankItems,
 } from "./inbox.ts";
-import { handleMcp } from "./mcp.ts";
+import { agentNotice, handleMcp, noticeText, SCREEN } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
 import * as skydive from "./skydive.ts";
 import * as gmailSrc from "./sources/gmail.ts";
@@ -203,7 +204,7 @@ app.get("/api/showing/:pk", async (c) => {
 
 // "vamos fazer zapzero": an agent points the open panel at a chat; the panel polls /api/goto, switches to
 // copilot on it, and WhatsApp shows the chat. panel:false = no panel open, the owner opens it first.
-let goto = { pk: 0, at: 0 };
+let goto: { pk: number; to?: string; at: number } = { pk: 0, at: 0 };
 let polled = 0;
 app.get("/api/goto", (c) => {
 	polled = Date.now();
@@ -216,6 +217,16 @@ app.post("/api/copilot", async (c) => {
 	goto = { pk: p.data.pk, at: Date.now() };
 	// -g: show it without taking the keyboard; keys typed for the agent must never hit the panel's shortcuts
 	if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-g", "-a", "zapzero"]);
+	return c.json({ ok: true, panel: Date.now() - polled < 10_000 });
+});
+
+// `panel {screen}`: the open panel switches screen or source the same way (polls /api/goto)
+app.post("/api/screen", async (c) => {
+	const p = z
+		.object({ to: z.string().regex(SCREEN) })
+		.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	goto = { pk: 0, to: p.data.to === "/s/wa" ? "/c/urgente" : p.data.to, at: Date.now() };
 	return c.json({ ok: true, panel: Date.now() - polled < 10_000 });
 });
 
@@ -1000,6 +1011,16 @@ app.all("/mcp", async (c) => {
 	return res;
 });
 
+// "Para o agente Skydive", as text for an agent to fetch. Paths and formats only, never the token: no token needed.
+const notice = (lang?: string) =>
+	agentNotice(
+		(lang ?? store.kvGet("lang")) === "en" ? "en" : "pt",
+		PORT,
+		`${DATA.replace(homedir(), "~")}/token`,
+	);
+app.get("/skydive.txt", (c) => c.text(noticeText(notice(c.req.query("lang")))));
+app.get("/skydive.json", (c) => c.json(notice(c.req.query("lang"))));
+
 // The panel's own files carry no data; inside Studio they load from origin "null" in CORS mode.
 app.use("/*", async (c, next) => {
 	await next();
@@ -1057,6 +1078,45 @@ if (cmd === "serve") {
 	);
 	console.log(await res.text());
 	process.exit(res.ok ? 0 : 1);
+} else if (cmd === "mcp") {
+	// `zapzero mcp [tool] [json]`: the MCP tools from a shell (Skydive, scripts). No tool = tools/list.
+	const [tool, args = "{}"] = process.argv.slice(3);
+	const res = await fetch(`http://127.0.0.1:${PORT}/mcp`, {
+		method: "POST",
+		headers: {
+			authorization: `Bearer ${TOKEN}`,
+			"content-type": "application/json",
+			accept: "application/json, text/event-stream",
+		},
+		body: JSON.stringify(
+			tool
+				? {
+						jsonrpc: "2.0",
+						id: 1,
+						method: "tools/call",
+						params: { name: tool, arguments: JSON.parse(args) },
+					}
+				: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+		),
+	}).catch(() => null);
+	if (!res) {
+		console.error(`zapzero is not running on 127.0.0.1:${PORT}`);
+		process.exit(1);
+	}
+	const j = (await res.json()) as {
+		result?: {
+			tools?: { name: string; description?: string }[];
+			content?: { text: string }[];
+			isError?: boolean;
+		};
+		error?: unknown;
+	};
+	if (j.result?.tools)
+		for (const t of j.result.tools)
+			console.log(`${t.name}\t${t.description?.split(". ")[0] ?? ""}`);
+	else
+		console.log(j.result?.content?.map((x) => x.text).join("\n") ?? JSON.stringify(j.error ?? j));
+	process.exit(res.ok && !j.error && !j.result?.isError ? 0 : 1);
 } else if (cmd === "stats") {
 	console.log(JSON.stringify(cachedStats(), null, 1));
 } else if (cmd === "inbox") {

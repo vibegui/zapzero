@@ -45,6 +45,30 @@ const semEvento = (p: SemEvento) => ({
 	error: p.status === "error" ? p.result : undefined,
 });
 
+/** Screens `panel {screen}` may switch the open panel to (web/main.tsx routes). /s/… = the source it drives. */
+export const SCREEN =
+	/^\/(c\/[a-z]+|a\/[\w-]+|s\/(wa|deco|gmail)|decisoes|agenda|grupos|contatos|desempenho|sessao|feitas|voz)$/;
+
+/** "Para o agente Skydive": what the panel shows, /skydive.txt serves and the copy button copies. Never the token. */
+export function agentNotice(lang: "pt" | "en", port: number, tokenFile: string) {
+	const url = `http://127.0.0.1:${port}/mcp`;
+	const en = lang === "en";
+	return {
+		title: en ? "For the Skydive agent" : "Para o agente Skydive",
+		url: `MCP: ${url}`,
+		auth: en
+			? `Token required, also on 127.0.0.1: Authorization: Bearer <token> (or x-zap-token, or ?t=). Token = content of ${tokenFile}`
+			: `Token obrigatório, também em 127.0.0.1: Authorization: Bearer <token> (ou x-zap-token, ou ?t=). Token = conteúdo de ${tokenFile}`,
+		config: `# ~/.codex/config.toml\n[mcp_servers.zapzero]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer <token>" }`,
+		cli: `CLI: zapzero mcp [tool] ['{json}'] (${en ? "no tool = list; reads the token itself" : "sem tool = lista; lê o token sozinho"}), ${en ? "e.g." : "ex."} zapzero mcp session`,
+		can: en
+			? "You can: read and rank the queue (session, inbox), open a chat (show, item_open), switch the panel's screen or source (panel {screen}), propose decisions the owner confirms (decide, item_decide). Nothing is sent, archived or read without the owner."
+			: "Você pode: ler e ordenar a fila (session, inbox), abrir uma conversa (show, item_open), trocar a tela ou a fonte do painel (panel {screen}), propor decisões que o dono confirma (decide, item_decide). Nada é enviado, arquivado ou lido sem o dono.",
+	};
+}
+export const noticeText = (n: ReturnType<typeof agentNotice>) =>
+	[n.title, n.url, n.auth, n.config, n.cli, n.can].join("\n");
+
 function server(api: Api) {
 	const s = new McpServer({ name: "zapzero", version: "1.0.0" });
 
@@ -265,11 +289,17 @@ function server(api: Api) {
 	s.registerTool(
 		"panel",
 		{
-			description: "Open the zapzero panel (MCP App screen).",
-			annotations: { readOnlyHint: true },
+			description:
+				"Open the zapzero panel (MCP App screen). screen = switch the owner's open panel to a screen: /c/<urgente|semana|antigas|acompanhar|grupos|limpeza>, /a/<area id>, /decisoes, /agenda, /grupos, /contatos, /desempenho, /sessao, /feitas, /voz, or the source it drives: /s/wa, /s/deco, /s/gmail. panel: false = no panel open.",
+			inputSchema: { screen: z.string().regex(SCREEN).optional() },
 			_meta: { ui: { resourceUri: PANEL }, "ui/resourceUri": PANEL },
 		},
-		async () => text({ url: PANEL_URL }),
+		async ({ screen }) =>
+			text(
+				screen
+					? { url: PANEL_URL, ...((await api("screen", { to: screen })) as object) }
+					: { url: PANEL_URL },
+			),
 	);
 
 	s.registerResource(

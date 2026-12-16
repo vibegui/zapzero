@@ -198,6 +198,8 @@ const EN: Record<string, string> = {
 	"Copia um pedido para o seu Claude. Cole no Claude Code.":
 		"Copies a request for your Claude. Paste it into Claude Code.",
 	"Copiado: cole no Claude Code": "Copied: paste it into Claude Code",
+	Copiado: "Copied",
+	"Copiar instruções": "Copy instructions",
 	'Conecte o zapzero ao meu Claude Code: leia https://zapzero.dev/llms.txt e siga a seção "Connect your Claude". Sem internet, o mesmo arquivo está em http://127.0.0.1:8810/llms.txt.':
 		'Connect zapzero to my Claude Code: read https://zapzero.dev/llms.txt and follow "Connect your Claude". Offline, the same file is at http://127.0.0.1:8810/llms.txt.',
 	// app.tsx: done
