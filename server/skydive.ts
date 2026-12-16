@@ -1,5 +1,5 @@
 // Parachute: is Skydive in use, for how long, and how much of the week's quota is left. No AI, read-only:
-// the front app (lsappinfo, no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
+// the front app and floating windows (no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
 
 import * as focus from "./focus.ts";
 import { parseQuota, type Quota, runsOutAt, type Session, summary, tick } from "./parachute.ts";
@@ -23,11 +23,21 @@ const BUNDLE = process.env.ZAP_SKYDIVE_BUNDLE ?? "com.openai.sky.dive";
 export const FRONT_GRACE_MS = 2 * 60_000;
 let lastFront = 0;
 
-/** Skydive's window in front (lsappinfo: no permission), or in front less than FRONT_GRACE_MS ago. Running in the background doesn't count. */
+/** Skydive's process name, as the window list shows it. Config, for tests. */
+const OWNER = process.env.ZAP_SKYDIVE_PROC ?? "Skydive";
+/** a floating window of Skydive's on screen (what its shortcut opens). Window list owners and layers only: no permission, no titles. */
+const FLOATING = `ObjC.import("CoreGraphics");const a=ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly,0));let f=false;for(let i=0;i<a.count;i++){const w=a.objectAtIndex(i);if(ObjC.unwrap(w.objectForKey("kCGWindowOwnerName"))===${JSON.stringify(OWNER)}&&ObjC.unwrap(w.objectForKey("kCGWindowLayer"))>0)f=true}f`;
+
+/**
+ * Skydive in use: its window in front (lsappinfo: no permission) or a floating window of it on screen (its
+ * shortcut), now or less than FRONT_GRACE_MS ago. Running in the background doesn't count.
+ */
 export async function inUse(now = Date.now()) {
 	const front = (await out(["lsappinfo", "front"])).text.trim();
 	const info = front ? (await out(["lsappinfo", "info", "-only", "bundleid", front])).text : "";
-	if (info.includes(`"${BUNDLE}"`)) lastFront = now;
+	const floating =
+		(await out(["osascript", "-l", "JavaScript", "-e", FLOATING])).text.trim() === "true";
+	if (info.includes(`"${BUNDLE}"`) || floating) lastFront = now;
 	return lastFront > 0 && now - lastFront < FRONT_GRACE_MS;
 }
 
