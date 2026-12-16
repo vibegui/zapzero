@@ -105,14 +105,18 @@ function server(api: Api) {
 		"decide",
 		{
 			description:
-				"Clear a chat from zapzero (only zapzero's own list; nothing changes in WhatsApp): done = nothing to send, skip = later, archive = to archive, ignore = hide this person forever. Undo with undo. Ask the owner first.",
+				"Only on the owner's say-so for that chat. archive = archive it in WhatsApp: answers ok only after WhatsApp shows it archived, else { error, why } and the chat stays in the list (tell the owner, never say it was archived). done = nothing to send, skip = later, ignore = hide this person forever: these change only zapzero's list. Undo with undo.",
 			inputSchema: {
 				pk: z.number().int(),
 				lastPk: z.number().int(),
 				kind: z.enum(["done", "skip", "archive", "ignore"]),
 			},
 		},
-		async (a) => text(await api("decide", a)),
+		async (a) => {
+			const r = (await api("decide", a)) as { error?: string };
+			// a failed archive must read as a failure to the agent, never as done
+			return r.error ? { ...text(r), isError: true } : text(r);
+		},
 	);
 
 	s.registerTool(

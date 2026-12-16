@@ -6,7 +6,7 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
-import { archiveInWhatsApp, archiveWhenSent } from "./archive.ts";
+import { archiveConfirmed, archiveWhenSent, inWhatsApp } from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -154,10 +154,9 @@ app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30
 // opens the chat in WhatsApp Desktop, nothing typed: the owner looks before deciding.
 // A link opened in the background (open -g) often doesn't switch WhatsApp's chat (a menu bar pick landed on
 // the old chat until opened twice), so it always opens in front. ?bg=1 (copilot): then the app that was in
-// front (the panel) gets it back, so J/K never type in WhatsApp. One at a time, so J J J can't interleave.
+// front (the panel) gets it back, so J/K never type in WhatsApp. One at a time (with archiving), so J J J can't interleave.
 // ponytail: fixed wait for WhatsApp to switch; raise BACK_MS if the chat still lags behind.
 const BACK_MS = 1000;
-let opening: Promise<unknown> = Promise.resolve();
 const frontApp = async () => {
 	const p = Bun.spawn(["sh", "-c", 'lsappinfo info -only bundleid "$(lsappinfo front)"'], {
 		stdout: "pipe",
@@ -168,17 +167,16 @@ app.post("/api/open/:pk", (c) => {
 	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
 	if (!chat) return c.json({ error: "chat" }, 404);
 	const bg = !!c.req.query("bg");
-	opening = opening
-		.then(async () => {
-			const front = bg ? await frontApp() : null;
-			await Bun.spawn(
-				chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
-			).exited;
-			if (!front || front === "net.whatsapp.WhatsApp") return;
-			await Bun.sleep(BACK_MS);
-			await Bun.spawn(["open", "-b", front]).exited;
-		})
-		.catch(() => {});
+	// same queue as archiving: the next chat opens only after the archive click on the previous one is done
+	void inWhatsApp(async () => {
+		const front = bg ? await frontApp() : null;
+		await Bun.spawn(
+			chat.phone ? ["open", `whatsapp://send?phone=${chat.phone}`] : ["open", "-a", "WhatsApp"],
+		).exited;
+		if (!front || front === "net.whatsapp.WhatsApp") return;
+		await Bun.sleep(BACK_MS);
+		await Bun.spawn(["open", "-b", front]).exited;
+	}).catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
 
@@ -274,12 +272,19 @@ app.post("/api/decide", async (c) => {
 			via = "clipboard";
 		}
 	}
+	// the owner's click is the approval; archive.ts holds the lock (no keystrokes, header must match).
+	// Recorded only once WhatsApp shows it archived: otherwise the chat stays in the list with the error.
+	if (kind === "archive" && !chat.archived) {
+		const r = await archiveConfirmed(chat);
+		if (!r.ok) {
+			console.log(`archive pk ${pk}: FAILED ${r.why}`);
+			return c.json({ error: `não arquivou no WhatsApp: ${r.why}`, why: r.why }, 502);
+		}
+	}
 	const draft = kind === "reply" ? (store.drafts().get(pk)?.text ?? null) : null;
 	store.decide(pk, lastPk, kind, text ?? null, draft);
-	// the owner's click is the approval; archive.ts holds the lock (no keystrokes, header must match)
-	const archived = kind === "archive" && !chat.archived ? await archiveInWhatsApp(chat) : null;
+	const archived = kind === "archive" ? "ARCHIVED" : null;
 	if (kind === "reply" && p.data.archive && !chat.archived) archiveWhenSent(pk, lastPk);
-	if (archived && archived !== "ARCHIVED") console.log(`archive pk ${pk}: ${archived}`);
 	let event = false;
 	// a call agreed earlier in the chat, waiting on the invite: independent of what this reply says
 	const inv =

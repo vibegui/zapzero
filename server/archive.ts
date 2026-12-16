@@ -4,6 +4,7 @@
 // Anything unexpected is a SKIP and nothing is archived. One chat at a time.
 
 import { statSync } from "node:fs";
+import { type ArchiveResult, confirmArchive } from "./confirm.ts";
 import { WA_DIR } from "./env.ts";
 import type { Chat } from "./wa.ts";
 import * as wa from "./wa.ts";
@@ -40,6 +41,28 @@ function run(argv) {
 }`;
 
 let queue: Promise<unknown> = Promise.resolve();
+/**
+ * One thing at a time in WhatsApp's window: archiving and opening a chat. Opening the next chat while the
+ * archive click still looked for the previous one made the click land on the wrong chat (or skip).
+ */
+export function inWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
+	const job = queue.then(fn);
+	queue = job.catch(() => {});
+	return job;
+}
+
+/** Archive, then trust only WhatsApp's own database: done when a fresh snapshot shows the chat archived. */
+export function archiveConfirmed(
+	chat: Pick<Chat, "pk" | "name" | "phone">,
+): Promise<ArchiveResult> {
+	return confirmArchive(
+		() => archiveInWhatsApp(chat),
+		async () => {
+			await wa.snapshot();
+			return wa.chats().find((x) => x.pk === chat.pk)?.archived ?? false;
+		},
+	);
+}
 
 // Reply + archive: archiving at once would reopen the chat over the typed, unsent reply. So wait until the
 // owner's message is in WhatsApp, then archive. A snapshot (~1 s) only when WhatsApp's log file changed,
@@ -65,7 +88,10 @@ export function archiveWhenSent(pk: number, lastPk: number) {
 				const c = wa.chats().find((x) => x.pk === pk);
 				if (!c || c.archived) return;
 				if (c.lastMine && c.lastPk !== lastPk) {
-					console.log(`archive after reply pk ${pk}: ${await archiveInWhatsApp(c)}`);
+					const r = await archiveConfirmed(c);
+					console.log(
+						`archive after reply pk ${pk}: ${r.ok ? "archived (confirmed)" : `FAILED ${r.why}`}`,
+					);
 					return;
 				}
 			}
@@ -80,7 +106,7 @@ export function archiveWhenSent(pk: number, lastPk: number) {
 
 /** "ARCHIVED", "SKIP <why>" or "ERR <why>". Serialized: one chat in WhatsApp at a time. */
 export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<string> {
-	const job = queue.then(async () => {
+	return inWhatsApp(async () => {
 		// groups and @lid contacts have no link that opens them without typing in the search
 		if (!chat.phone) return "SKIP sem número: arquive no WhatsApp";
 		// in front: a link opened in the background doesn't switch WhatsApp's chat
@@ -99,6 +125,4 @@ export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<s
 		const out = (o || e).trim() || "ERR sem resposta";
 		return /assistive|-1719|-25211/i.test(out) ? "ERR sem permissão de Acessibilidade" : out;
 	});
-	queue = job.catch(() => {});
-	return job;
 }

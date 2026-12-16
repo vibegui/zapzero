@@ -1,0 +1,39 @@
+// Archiving counts only when WhatsApp's own database says so. The menu click can land on another chat or
+// fail quietly, and a list that drops the chat anyway lies to the owner (it happened in a real review).
+
+export type ArchiveResult = { ok: true } | { ok: false; why: string };
+
+/**
+ * click: "ARCHIVED", "SKIP <why>" or "ERR <why>" (archive.ts). isArchived: a fresh read of WhatsApp.
+ * After a click that says ARCHIVED, re-reads up to `tries` times, `wait` ms apart (WhatsApp may write late).
+ * After SKIP/ERR, one read: "already archived?" is a success too.
+ */
+export async function confirmArchive(
+	click: () => Promise<string>,
+	isArchived: () => Promise<boolean>,
+	{ tries = 5, wait = 2000, sleep = (ms: number) => Bun.sleep(ms) } = {},
+): Promise<ArchiveResult> {
+	let said: string;
+	try {
+		said = (await click()).trim();
+	} catch (e) {
+		said = `ERR ${(e as Error).message}`;
+	}
+	const n = said === "ARCHIVED" ? tries : 1;
+	for (let i = 0; i < n; i++) {
+		if (i) await sleep(wait);
+		try {
+			if (await isArchived()) return { ok: true };
+		} catch (e) {
+			if (i === n - 1)
+				return { ok: false, why: `não consegui reler o WhatsApp (${(e as Error).message})` };
+		}
+	}
+	return {
+		ok: false,
+		why:
+			said === "ARCHIVED"
+				? "o WhatsApp não confirmou: a conversa continua fora do arquivo"
+				: said.replace(/^(SKIP|ERR) /, ""),
+	};
+}
