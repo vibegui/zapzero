@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { hasTime } from "../web/slots.ts";
-import { buildInbox, findPendingInvite, liveProposals } from "./inbox.ts";
+import { buildInbox, findPendingInvite, liveProposals, rankItems } from "./inbox.ts";
 import type { Decision, Proposal, Triage } from "./store.ts";
 import type { Chat } from "./wa.ts";
 
@@ -201,4 +201,36 @@ test("review items carry motivos (facts apart from inferences), tone and the bri
 		.flat()
 		.find((i) => i.pk === 2)!;
 	expect(two.brief).toBeNull();
+});
+
+test("other sources: decided and own-last items leave; urgent first, then the oldest", () => {
+	const now = 100 * 86_400_000;
+	const base = {
+		src: "deco",
+		title: "t",
+		who: "pediu algo",
+		preview: "",
+		url: "https://x",
+		mine: 0,
+	};
+	const list = [
+		{ ...base, key: "deco:a", id: "a", rev: "1", at: now - 86_400_000 },
+		{ ...base, key: "deco:b", id: "b", rev: "1", at: now - 10 * 86_400_000 },
+		{ ...base, key: "deco:c", id: "c", rev: "2", at: now },
+		{ ...base, key: "deco:d", id: "d", rev: "1", at: now, mine: 1 },
+		{ ...base, key: "deco:e", id: "e", rev: "1", at: now },
+	];
+	const triage = new Map([
+		["deco:a", { rev: "1", urgencia: 3, espera: "eles_esperam" }],
+		["deco:b", { rev: "0", urgencia: 3, espera: "eles_esperam" }], // stale: an older revision
+	]);
+	const decided = new Map([
+		["deco:c|1", {}], // decided an older revision: c is back
+		["deco:e|0", {}], // ignored forever
+	]);
+	const r = rankItems(list, triage, decided, now);
+	expect(r.map((i) => i.key)).toEqual(["deco:a", "deco:b", "deco:c"]);
+	expect(r[0]!.urgencia).toBe(3);
+	expect(r[1]!.urgencia).toBeNull();
+	expect(r[1]!.reason).toContain("aguardando triagem");
 });

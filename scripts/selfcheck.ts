@@ -187,6 +187,34 @@ try {
 	);
 	store.undecide(FAKE.waiting, 7);
 
+	// deco.chat: the CLI's framed output, waits + pending as items (one per ref, https links only)
+	const deco = await import("../server/sources/decochat.ts");
+	eq(deco.parseCli('marker line\n{"a":1}\nmarker end'), { a: 1 }, "CLI JSON line");
+	eq(deco.parseCli("nothing"), null, "no JSON is null, not empty");
+	const w = (ref: string, url = `https://chat.example/r/${ref}`) => ({
+		kind: "asked",
+		ref,
+		room: "Sala Teste",
+		thread: "Fio",
+		text: "pode revisar?",
+		since: "2026-12-01T10:00:00.000Z",
+		url,
+	});
+	const decoItems = deco.toItems(
+		{ waits: [w("r1"), w("r2", "javascript:alert(1)")] },
+		{ pending: [{ ...w("r1"), topic: "Revisão do contrato" }, w("r3")] },
+	);
+	eq(decoItems.map((i) => i.id).sort(), ["r1", "r3"], "dedup by ref, only https links");
+	eq(
+		decoItems.find((i) => i.id === "r1")?.title,
+		"Sala Teste · Revisão do contrato",
+		"pending's topic",
+	);
+	store.replaceItems("deco", decoItems);
+	eq(store.items("deco").length, 2, "items kept");
+	store.replaceItems("deco", decoItems.slice(0, 1));
+	eq(store.items("deco").length, 1, "an item the source no longer lists leaves");
+
 	console.log(`selfcheck ok: ${chats.length} fake chats read, inbox and stats built`);
 } finally {
 	rmSync(root, { recursive: true, force: true });

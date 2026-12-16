@@ -15,7 +15,9 @@ import {
 	Flame,
 	Hourglass,
 	Loader2,
+	Mail,
 	MessageCircle,
+	MessagesSquare,
 	Newspaper,
 	Plug,
 	RefreshCw,
@@ -185,16 +187,29 @@ export function Shell() {
  * the thread. Only WhatsApp is live; the others show what is coming, disabled, until their source ships.
  */
 const SOURCES = [
-	{ id: "gmail", name: "Gmail (browser)", ready: false },
-	{ id: "superhuman", name: "Superhuman", ready: false },
-	{ id: "deco", name: "deco.chat", ready: false },
-	{ id: "wa", name: "WhatsApp", ready: true },
+	{ id: "gmail", name: "Gmail (browser)", server: "gmail", Icon: Mail },
+	{ id: "superhuman", name: "Superhuman", server: "gmail", Icon: Mail },
+	{ id: "deco", name: "deco.chat", server: "deco", Icon: MessagesSquare },
+	{ id: "wa", name: "WhatsApp", server: "wa", Icon: MessageCircle },
 ] as const;
 
 /** Always visible: the inbox the panel drives now, and that it can switch. compact = the narrow top bar. */
 function SourceSwitch({ compact = false }: { compact?: boolean }) {
 	const [openMenu, setOpenMenu] = useState(false);
-	const cur = SOURCES.find((x) => x.id === "wa")!;
+	const navigate = useNavigate();
+	const path = useRouterState({ select: (st) => st.location.pathname });
+	const avail = useQuery({ queryKey: ["sources"], queryFn: api.sources, refetchInterval: 60_000 });
+	const ready = (x: (typeof SOURCES)[number]) =>
+		x.server === "wa" || !!avail.data?.find((a) => a.id === x.server)?.ready;
+	const count = (x: (typeof SOURCES)[number]) =>
+		x.server === "wa" ? null : avail.data?.find((a) => a.id === x.server)?.count;
+	const cur = SOURCES.find((x) => path === `/s/${x.id}`) ?? SOURCES.find((x) => x.id === "wa")!;
+	const pick = (x: (typeof SOURCES)[number]) => {
+		setOpenMenu(false);
+		if (x.id === cur.id) return;
+		if (x.id === "wa") navigate({ to: "/c/$cat", params: { cat: "urgente" } });
+		else navigate({ to: "/s/$src", params: { src: x.id } });
+	};
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: focus leaving the switch (button or menu) closes the menu
 		<div
@@ -207,7 +222,7 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 				type="button"
 				aria-haspopup="menu"
 				aria-expanded={openMenu}
-				aria-label={`${t("controlando o WhatsApp")}: ${t("trocar")}`}
+				aria-label={`${t("controlando")} ${cur.name}: ${t("trocar")}`}
 				onClick={() => setOpenMenu((v) => !v)}
 				className={clsx(
 					"group flex w-full items-center text-left transition-colors",
@@ -223,7 +238,7 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 						compact ? "size-6 rounded-md" : "size-10 rounded-xl",
 					)}
 				>
-					<MessageCircle className={compact ? "size-3.5" : "size-5"} />
+					<cur.Icon className={compact ? "size-3.5" : "size-5"} />
 				</span>
 				<span className={clsx("min-w-0 leading-tight", !compact && "flex-1")}>
 					{!compact && (
@@ -262,8 +277,8 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 							type="button"
 							role="menuitemradio"
 							aria-checked={x.id === cur.id}
-							disabled={!x.ready}
-							onClick={() => setOpenMenu(false)}
+							disabled={!ready(x)}
+							onClick={() => pick(x)}
 							className={clsx(
 								"flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm",
 								x.id === cur.id ? "bg-accent-soft text-ink" : "enabled:hover:bg-sunken",
@@ -273,12 +288,12 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 							<span className="flex-1 truncate">{x.name}</span>
 							{x.id === cur.id ? (
 								<Check className="size-4 text-accent" />
+							) : ready(x) ? (
+								<span className="text-xs tabular-nums text-faint">{count(x) || ""}</span>
 							) : (
-								!x.ready && (
-									<span className="rounded-full bg-sunken px-2 py-0.5 text-[10px]">
-										{t("em breve")}
-									</span>
-								)
+								<span className="rounded-full bg-sunken px-2 py-0.5 text-[10px]">
+									{t("em breve")}
+								</span>
 							)}
 						</button>
 					))}

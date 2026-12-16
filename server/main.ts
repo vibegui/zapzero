@@ -24,10 +24,12 @@ import {
 	findPendingInvite,
 	liveProposals,
 	type PendingInvite,
+	rankItems,
 } from "./inbox.ts";
 import { handleMcp } from "./mcp.ts";
-import { placeLeft } from "./place.ts";
+import { placeFront, placeLeft } from "./place.ts";
 import * as skydive from "./skydive.ts";
+import { refreshSources, SOURCES } from "./sources/index.ts";
 import { openUrl } from "./sources/whatsapp.ts";
 import { cohorts, type Who, weekOf } from "./stats.ts";
 import * as store from "./store.ts";
@@ -75,6 +77,8 @@ function refresh(): Promise<void> {
 			])
 				await step(() => fn(say));
 		}
+		// the other inboxes (deco.chat, Gmail): independent of WhatsApp's snapshot
+		await step(() => refreshSources(say));
 		last = { at: Date.now(), ok, log };
 	})().finally(() => {
 		running = null;
@@ -766,6 +770,73 @@ app.post("/api/focus", async (c) => {
 	return c.json(skydive.status());
 });
 
+// ---- the other sources (deco.chat, Gmail): read-only lists, opened by link ----------------------
+
+app.get("/api/sources", (c) =>
+	c.json([
+		{ id: "wa", name: "WhatsApp", ready: true, status: null, count: null },
+		...SOURCES.map(({ source }) => {
+			const status = store.sourceStatus(source.id);
+			return {
+				id: source.id,
+				name: source.name,
+				ready: status != null,
+				status,
+				count: status
+					? rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()).length
+					: null,
+			};
+		}),
+	]),
+);
+app.get("/api/items/:src", (c) => {
+	const src = c.req.param("src");
+	return c.json({
+		status: store.sourceStatus(src),
+		refreshing: running != null || sourcing,
+		items: rankItems(store.items(src), store.itemTriages(), store.itemDecisions()),
+	});
+});
+const ItemRef = z.object({ key: z.string().min(3).max(300), rev: z.string().max(100) });
+// opens the item in its own app by the link the source gave (never one from the request)
+app.post("/api/items/open", async (c) => {
+	const p = ItemRef.pick({ key: true }).safeParse(await c.req.json().catch(() => null));
+	const it = p.success ? store.item(p.data.key) : null;
+	if (!it) return c.json({ error: "item" }, 404);
+	if (!/^(https:|superhuman:)/.test(it.url)) return c.json({ error: "url" }, 400);
+	await Bun.spawn(["open", it.url]).exited;
+	void placeFront();
+	return c.json({ ok: true });
+});
+// done / skip / ignore change only zapzero's list; nothing is marked read, archived or answered
+app.post("/api/items/decide", async (c) => {
+	const p = ItemRef.extend({ kind: z.enum(["done", "skip", "ignore"]) }).safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!p.success || !store.item(p.data.key)) return c.json({ error: "invalid" }, 400);
+	store.decideItem(p.data.key, p.data.kind === "ignore" ? "0" : p.data.rev, p.data.kind);
+	return c.json({ ok: true });
+});
+app.post("/api/items/undo", async (c) => {
+	const p = ItemRef.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	store.undecideItem(p.data.key, p.data.rev);
+	store.undecideItem(p.data.key, "0");
+	return c.json({ ok: true });
+});
+let sourcing = false;
+app.post("/api/items/refresh", (c) => {
+	if (!sourcing && !running) {
+		sourcing = true;
+		void refreshSources()
+			.catch((e) => console.log(`sources: ${String(e).slice(0, 200)}`))
+			.finally(() => {
+				sourcing = false;
+			});
+	}
+	return c.json({ ok: true });
+});
+
 app.all("/api/*", (c) => c.json({ error: "route" }, 404));
 
 // Optional MCP endpoint for agents (deco Studio and others). Same token, as a Bearer header, x-zap-token or ?t=.
@@ -874,7 +945,7 @@ if (cmd === "serve") {
 	}
 } else {
 	console.log(
-		"uso: bun server/main.ts serve | snapshot | triage | briefs | drafts | suggest | voice | learn | digest | refresh | inbox | stats | api <route> [json]",
+		"uso: bun server/main.ts serve | snapshot | triage | briefs | drafts | suggest | voice | learn | digest | refresh | sources | inbox | stats | api <route> [json]",
 	);
 	process.exit(1);
 }

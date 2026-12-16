@@ -683,3 +683,106 @@ db.run(`create table if not exists item_decisions (
 /** Jev's reading of an item for its revision: is someone waiting on the owner, and how urgent. */
 db.run(`create table if not exists item_triage (
 	key text primary key, rev text, espera text, urgencia real, at integer)`);
+
+export type ItemRow = {
+	key: string;
+	src: string;
+	id: string;
+	rev: string;
+	title: string;
+	who: string;
+	preview: string;
+	at: number | null;
+	url: string;
+	unread: number;
+	mine: number;
+};
+export type ItemTriage = { key: string; rev: string; espera: string; urgencia: number };
+
+/** One successful read of a source: its items now. Items it no longer lists leave (only after a good read). */
+export function replaceItems(
+	src: string,
+	list: {
+		src: string;
+		id: string;
+		rev: string;
+		title: string;
+		who: string;
+		preview: string;
+		at: number | null;
+		url: string;
+		unread: boolean;
+		mine: boolean;
+	}[],
+) {
+	const now = Date.now();
+	db.transaction(() => {
+		const q = db.query("insert or replace into items values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+		for (const i of list)
+			q.run(
+				`${i.src}:${i.id}`,
+				src,
+				i.id,
+				i.rev,
+				i.title,
+				i.who,
+				i.preview,
+				i.at,
+				i.url,
+				i.unread ? 1 : 0,
+				i.mine ? 1 : 0,
+				now,
+			);
+		db.query("delete from items where src = ? and key not in (select value from json_each(?))").run(
+			src,
+			JSON.stringify(list.map((i) => `${i.src}:${i.id}`)),
+		);
+	})();
+}
+export const items = (src?: string) =>
+	db
+		.query<ItemRow, [string]>(
+			"select key, src, id, rev, title, who, preview, at, url, unread, mine from items where ?1 = '' or src = ?1",
+		)
+		.all(src ?? "");
+export const item = (key: string) =>
+	db
+		.query<ItemRow, [string]>(
+			"select key, src, id, rev, title, who, preview, at, url, unread, mine from items where key = ?",
+		)
+		.get(key);
+export const itemDecisions = () =>
+	new Map(
+		db
+			.query<{ key: string; rev: string; kind: string; at: number }, []>(
+				"select * from item_decisions",
+			)
+			.all()
+			.map((d) => [`${d.key}|${d.rev}`, d]),
+	);
+export const decideItem = (key: string, rev: string, kind: string) =>
+	db
+		.query("insert or replace into item_decisions values (?, ?, ?, ?)")
+		.run(key, rev, kind, Date.now());
+export const undecideItem = (key: string, rev: string) =>
+	db.query("delete from item_decisions where key = ? and rev = ?").run(key, rev);
+export const itemTriages = () =>
+	new Map(
+		db
+			.query<ItemTriage, []>("select key, rev, espera, urgencia from item_triage")
+			.all()
+			.map((t) => [t.key, t]),
+	);
+export const saveItemTriage = (key: string, rev: string, espera: string, urgencia: number) =>
+	db
+		.query("insert or replace into item_triage values (?, ?, ?, ?, ?)")
+		.run(key, rev, espera, urgencia, Date.now());
+/** A source's last read: ok, or why it failed ("upstream failed" is not "nothing found"). */
+export const sourceStatus = (
+	src: string,
+): { ok: boolean; why?: string; at: number; n?: number } | null =>
+	JSON.parse(kvGet(`source:${src}`) ?? "null");
+export const setSourceStatus = (
+	src: string,
+	s: { ok: boolean; why?: string; at: number; n?: number },
+) => kvSet(`source:${src}`, JSON.stringify(s));

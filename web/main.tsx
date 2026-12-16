@@ -15,6 +15,7 @@ import { Category, Done, Shell, VoiceScreen } from "./app.tsx";
 import { ContactsScreen } from "./contacts.tsx";
 import { DigestScreen } from "./digest.tsx";
 import { ParachuteHud, ParachuteScreen } from "./parachute.tsx";
+import { SourceList } from "./sources.tsx";
 import { StatsScreen } from "./stats.tsx";
 import "./styles.css";
 
@@ -83,6 +84,14 @@ const contatos = createRoute({
 	path: "/contatos",
 	component: ContactsScreen,
 });
+const source = createRoute({
+	getParentRoute: () => root,
+	path: "/s/$src",
+	component: function SourceRoute() {
+		const { src } = source.useParams();
+		return <SourceList key={src} src={src} />;
+	},
+});
 const sessao = createRoute({
 	getParentRoute: () => root,
 	path: "/sessao",
@@ -103,6 +112,7 @@ const router = createRouter({
 		grupos,
 		contatos,
 		sessao,
+		source,
 		done,
 	]),
 	history: createHashHistory(),

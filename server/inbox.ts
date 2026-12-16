@@ -298,3 +298,59 @@ export function liveProposals(list: Proposal[], now: number): Proposal[] {
 		})
 		.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
 }
+
+// ---- the other sources (deco.chat, Gmail) ---------------------------------------------------
+
+export type RankedItem = {
+	key: string;
+	src: string;
+	id: string;
+	rev: string;
+	title: string;
+	who: string;
+	preview: string;
+	at: number | null;
+	url: string;
+	score: number;
+	/** Jev's urgency 0..3, null before triage */
+	urgencia: number | null;
+	reason: string;
+};
+
+/**
+ * Pure: a source's items in the order to go through them. Decided for this revision (or ignored, rev "0")
+ * = gone; the owner wrote last = not waiting on them. Urgency first, then the oldest wait.
+ */
+export function rankItems(
+	list: {
+		key: string;
+		src: string;
+		id: string;
+		rev: string;
+		title: string;
+		who: string;
+		preview: string;
+		at: number | null;
+		url: string;
+		mine: number;
+	}[],
+	triage: Map<string, { rev: string; urgencia: number; espera: string }>,
+	decided: Map<string, unknown>,
+	now = Date.now(),
+): RankedItem[] {
+	return list
+		.filter((i) => !i.mine && !decided.has(`${i.key}|${i.rev}`) && !decided.has(`${i.key}|0`))
+		.map((i) => {
+			const t = triage.get(i.key);
+			const fresh = t && t.rev === i.rev ? t : null;
+			const days = i.at ? (now - i.at) / DAY : 0;
+			const urgencia = fresh ? fresh.urgencia : null;
+			const reason = [
+				i.who,
+				urgencia == null ? "aguardando triagem" : `urgência: ${URG[Math.round(urgencia)] ?? "?"}`,
+			].join(" · ");
+			const { mine: _, ...rest } = i;
+			return { ...rest, urgencia, reason, score: 2 * (urgencia ?? 1) + Math.min(days, 14) / 7 };
+		})
+		.sort((a, b) => b.score - a.score);
+}

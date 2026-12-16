@@ -1,6 +1,6 @@
 import type { Digest } from "../server/ai.ts";
 import type { Person } from "../server/emails.ts";
-import type { CategoryId, Item } from "../server/inbox.ts";
+import type { CategoryId, Item, RankedItem } from "../server/inbox.ts";
 import type { Quota } from "../server/parachute.ts";
 import type { Week, Who } from "../server/stats.ts";
 import type {
@@ -14,7 +14,7 @@ import type {
 import type { Message } from "../server/wa.ts";
 import { t } from "./i18n.ts";
 
-export type { CategoryId, DecisionKind, Item, Message, Person, Voice };
+export type { CategoryId, DecisionKind, Item, Message, Person, RankedItem, Voice };
 export type Inbox = {
 	lang: "pt" | "en";
 	snapshotAt: number | null;
@@ -67,6 +67,15 @@ export type Parachute = {
 		today: { calls: number; cost: number };
 	} | null;
 };
+export type SourceStatus = { ok: boolean; why?: string; at: number; n?: number } | null;
+export type SourceInfo = {
+	id: string;
+	name: string;
+	/** read at least once */
+	ready: boolean;
+	status: SourceStatus;
+	count: number | null;
+};
 export type DecisionRow = Decision & {
 	name: string;
 	event: { status: "pending" | "ok" | "skipped" | "error"; result: string | null } | null;
@@ -101,6 +110,14 @@ export const api = {
 	showing: (pk: number) => call<{ shows: boolean }>(`showing/${pk}`),
 	stats: () => call<Stats>("stats"),
 	parachute: () => call<Parachute>("parachute"),
+	sources: () => call<SourceInfo[]>("sources"),
+	items: (src: string) =>
+		call<{ status: SourceStatus; refreshing: boolean; items: RankedItem[] }>(`items/${src}`),
+	openItem: (key: string) => call<{ ok: true }>("items/open", { key }),
+	decideItem: (b: { key: string; rev: string; kind: "done" | "skip" | "ignore" }) =>
+		call<{ ok: true }>("items/decide", b),
+	undoItem: (b: { key: string; rev: string }) => call<{ ok: true }>("items/undo", b),
+	refreshItems: () => call<{ ok: true }>("items/refresh", {}),
 	focus: (mode: string | null) => call<Parachute>("focus", { mode }),
 	decisions: () => call<DecisionRow[]>("decisions"),
 	decide: (b: {

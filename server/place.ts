@@ -62,3 +62,14 @@ export async function placeLeft(app = "WhatsApp"): Promise<string> {
 		return "SKIP";
 	}
 }
+
+/** After opening a link in another app (a browser, Superhuman): whatever came to the front goes left. */
+export async function placeFront(waitMs = 800) {
+	await Bun.sleep(waitMs);
+	const p = Bun.spawn(["sh", "-c", 'lsappinfo info -only name "$(lsappinfo front)"'], {
+		stdout: "pipe",
+		stderr: "ignore",
+	});
+	const name = (await new Response(p.stdout).text()).match(/="([^"]+)"/)?.[1];
+	if (name && name !== "zapzero") await placeLeft(name);
+}
