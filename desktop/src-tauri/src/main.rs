@@ -1,12 +1,12 @@
 // zapzero desktop: starts the local server (a sidecar), shows the panel in a window, and keeps an icon in
-// the menu bar with the number of urgent chats. The server reads WhatsApp's database read-only; give Full
+// the menu bar with the number of urgent chats (and, first, of confirmed meetings with no calendar event). The server reads WhatsApp's database read-only; give Full
 // Disk Access to zapzero.app once and the sidecar inherits it. Nothing here clicks or types in WhatsApp; a chat
 // picked in the menu opens in copilot (the panel asks WhatsApp to show that chat).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
@@ -23,6 +23,16 @@ struct Server(Mutex<Option<CommandChild>>);
 const TRAY: &str = "zap";
 /// A Skydive session is on: the menu bar shows its clock instead of the urgent count.
 static SESSION: AtomicBool = AtomicBool::new(false);
+/// Meetings the owner confirmed in a chat with no calendar event: shown before anything else, session or not.
+static MISSED: AtomicUsize = AtomicUsize::new(0);
+
+/// "📅2 " in front of the menu bar title while there are confirmed meetings missing from the calendar.
+fn missed_prefix() -> String {
+    match MISSED.load(Ordering::Relaxed) {
+        0 => String::new(),
+        n => format!("📅{n} "),
+    }
+}
 
 /// Most urgent chats listed in the menu; the count next to the icon is the full number.
 const MENU_ITEMS: usize = 8;
@@ -182,6 +192,27 @@ fn menu(app: &AppHandle, inbox: Option<&serde_json::Value>) -> tauri::Result<Men
             None::<&str>,
         )?)?,
         Some(inbox) => {
+            // first: meetings confirmed in a chat that have no calendar event
+            let missed = inbox["semEvento"].as_array().cloned().unwrap_or_default();
+            if !missed.is_empty() {
+                let head = match missed.len() {
+                    1 => "1 confirmado sem evento na agenda".to_string(),
+                    n => format!("{n} confirmados sem evento na agenda"),
+                };
+                m.append(&MenuItem::with_id(app, "head-missed", head, false, None::<&str>)?)?;
+                for p in missed.iter().take(MENU_ITEMS) {
+                    let name = clip(p["name"].as_str().unwrap_or("?"), 28);
+                    // "2026-12-18T15:00" -> "18/12 15:00"
+                    let s = p["start"].as_str().unwrap_or("");
+                    let when = match (s.get(8..10), s.get(5..7), s.get(11..16)) {
+                        (Some(d), Some(mo), Some(t)) => format!("{d}/{mo} {t}"),
+                        _ => s.to_string(),
+                    };
+                    let label = format!("📅 {when} — {name}");
+                    m.append(&MenuItem::with_id(app, "missed", label, true, None::<&str>)?)?;
+                }
+                m.append(&sep()?)?;
+            }
             let urgent = items(inbox, "urgente");
             let head = match urgent.len() {
                 0 => "Nada urgente agora".to_string(),
@@ -253,9 +284,22 @@ fn redraw(app: &AppHandle) {
         .as_ref()
         .map(|b| items(b, "urgente").len())
         .unwrap_or(0);
+    let missed = inbox
+        .as_ref()
+        .and_then(|b| b["semEvento"].as_array().map(|a| a.len()))
+        .unwrap_or(0);
+    MISSED.store(missed, Ordering::Relaxed);
     if !SESSION.load(Ordering::Relaxed) {
-        let _ = tray.set_title(if n > 0 { Some(n.to_string()) } else { None });
-        let _ = tray.set_tooltip(Some(format!("zapzero: {n} urgente(s)")));
+        let title = match (missed, n) {
+            (0, 0) => None,
+            (0, n) => Some(n.to_string()),
+            (_, 0) => Some(missed_prefix().trim_end().to_string()),
+            (_, n) => Some(format!("{}· {n}", missed_prefix())),
+        };
+        let _ = tray.set_title(title);
+        let _ = tray.set_tooltip(Some(format!(
+            "zapzero: {missed} sem evento na agenda, {n} urgente(s)"
+        )));
     }
     if let Ok(m) = menu(app, inbox.as_ref()) {
         let _ = tray.set_menu(Some(m));
@@ -286,8 +330,13 @@ fn parachute(app: &AppHandle) {
             let ms = s.get("activeMs").and_then(|v| v.as_u64()).unwrap_or(0);
             let left = p.as_ref().and_then(|p| p["quota"]["usedPercent"].as_f64());
             let title = match left {
-                Some(u) => format!("⏱ {} · {}%", clock(ms), (100.0 - u).max(0.0).round()),
-                None => format!("⏱ {}", clock(ms)),
+                Some(u) => format!(
+                    "{}⏱ {} · {}%",
+                    missed_prefix(),
+                    clock(ms),
+                    (100.0 - u).max(0.0).round()
+                ),
+                None => format!("{}⏱ {}", missed_prefix(), clock(ms)),
             };
             let _ = tray.set_title(Some(title));
             let _ = tray.set_tooltip(Some("Parachute: sessão do Skydive"));
@@ -412,7 +461,7 @@ fn main() {
                 .menu(&menu(&handle, None)?)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, e| match e.id().as_ref() {
-                    "open" => show(app, None),
+                    "open" | "missed" => show(app, None),
                     "all" => show(app, Some("/c/urgente")),
                     "week" => show(app, Some("/c/semana")),
                     "hud" => show_hud(app),
