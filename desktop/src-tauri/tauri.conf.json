@@ -21,6 +21,11 @@
 			"icons/icon.icns",
 			"icons/icon.ico"
 		],
-		"macOS": { "minimumSystemVersion": "12.0" }
+		"macOS": {
+			"minimumSystemVersion": "12.0",
+			"signingIdentity": "Developer ID Application: GUILHERME ANTONIO DIAZ RODRIGUES (V8H62PWVV9)",
+			"hardenedRuntime": true,
+			"entitlements": "Entitlements.plist"
+		}
 	}
 }
