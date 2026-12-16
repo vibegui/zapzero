@@ -2,7 +2,7 @@
 // against a made-up WhatsApp database in a temp folder. No AI calls, never touches the real WhatsApp or data.
 // Its own process on purpose: env.ts reads ZAP_WA_DIR / ZAP_DATA once, at first import.
 import { deepStrictEqual as eq, ok } from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { FAKE, makeFakeWhatsApp } from "../server/fixture.ts";
 
@@ -215,43 +215,56 @@ try {
 	store.replaceItems("deco", decoItems.slice(0, 1));
 	eq(store.items("deco").length, 1, "an item the source no longer lists leaves");
 
-	// Gmail: a thread's metadata as an item; not connected / bad state = a failure, never an empty inbox
+	// Gmail through deco Studio, against a fake decocms CLI: each setup state, then a read. The real CLI
+	// (and the owner's login) is never called here.
+	const cli = `${root}/decocms`;
+	const st = `${root}/studio-state`;
+	writeFileSync(
+		cli,
+		`#!/bin/sh
+s=$(cat "${st}")
+case "$*" in
+"auth whoami") [ "$s" = login ] && { echo "Not logged in. Run decocms auth login." >&2; exit 1; }; echo "User: dono@example.com";;
+"orgs --json") echo '[{"slug":"acme","name":"Acme"},{"slug":"beta","name":"Beta"}]';;
+*COLLECTION_CONNECTIONS_LIST*) [ "$s" = noconn ] && echo '{"items":[]}' || echo '{"items":[{"id":"conn_1","title":"Google Gmail","app_name":"google-gmail","status":"active"}]}';;
+*CONNECTION_TEST*) echo '{"healthy":true}';;
+*gmail_list_conversations*) echo '{"structuredContent":{"threads":[{"id":"t1","historyId":"77","snippet":"pode ver?"}]}}';;
+*gmail_get_conversation*) echo '{"structuredContent":{"thread":{"id":"t1","historyId":"77","messages":[{"labelIds":["INBOX","UNREAD"],"from":"Ana Souza <ana@example.com>","subject":"Re: Proposta","date":"Tue, 15 Dec 2026 10:00:00 -0300"}]}}}';;
+*) echo "unexpected: $*" >&2; exit 2;;
+esac
+`,
+	);
+	chmodSync(cli, 0o755);
+	process.env.ZAP_DECOCMS = cli;
 	const gm = await import("../server/sources/gmail.ts");
-	const hdr = (from: string, subject: string) => ({
-		headers: [
-			{ name: "From", value: from },
-			{ name: "Subject", value: subject },
-		],
-	});
-	const thread = (labels: string[]) => ({
-		id: "t1",
-		historyId: "77",
-		messages: [
-			{ internalDate: "1000", payload: hdr("Ana Souza <ana@example.com>", "Proposta") },
-			{
-				labelIds: labels,
-				internalDate: "2000",
-				payload: hdr("Ana Souza <ana@example.com>", "Re: Proposta"),
-			},
-		],
-	});
-	const ti = gm.threadItem(thread(["INBOX", "UNREAD"]), "dono@example.com", "pode ver?");
+	const state = (s: string) => writeFileSync(st, s);
+	state("login");
+	eq((await gm.setup(true)).state, "login", "not logged in");
+	ok(!(await gm.gmail.list()).ok, "not set up is a failure, never an empty inbox");
+	state("ok");
+	const orgs = await gm.setup(true);
+	eq(orgs.state === "org" && orgs.orgs.map((o) => o.slug), ["acme", "beta"], "pick an org");
+	state("noconn");
+	const conn = await gm.setOrg("acme");
 	eq(
-		[ti?.title, ti?.who, ti?.rev, ti?.at, ti?.unread, ti?.mine],
-		["Re: Proposta", "Ana Souza", "77", 2000, true, false],
+		conn.state === "connect" && conn.url,
+		"https://studio.decocms.com/acme/settings/connections",
+		"no Gmail connection: Studio's connections page",
+	);
+	state("ok");
+	eq((await gm.setup(true)).state, "ready", "connected");
+	const read = await gm.gmail.list();
+	const ti = read.ok ? read.items[0] : null;
+	eq(
+		[ti?.title, ti?.who, ti?.rev, ti?.unread, ti?.mine, ti?.preview],
+		["Re: Proposta", "Ana Souza", "77", true, false, "pode ver?"],
 		"gmail thread item",
 	);
-	eq(gm.threadItem(thread(["SENT"]), "dono@example.com", "")?.mine, true, "owner wrote last");
-	ok(
-		ti?.url.startsWith("https://mail.google.com/mail/u/dono%40example.com/#inbox/t1"),
-		"gmail web link",
-	);
-	const notConnected = await gm.gmail.list();
-	ok(!notConnected.ok, "not connected is a failure");
+	eq(ti?.url, "https://mail.google.com/mail/u/0/#inbox/t1", "gmail web link");
 	eq(
-		(await gm.callback("code", "wrong-state")).ok,
-		false,
-		"a callback without our state is refused",
+		gm.threadItem({ id: "t", historyId: "1", messages: [{ labelIds: ["SENT"] }] }, "")?.mine,
+		true,
+		"owner wrote last",
 	);
 
 	console.log(`selfcheck ok: ${chats.length} fake chats read, inbox and stats built`);

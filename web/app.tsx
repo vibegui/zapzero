@@ -182,15 +182,11 @@ export function Shell() {
 
 // ---- source: which inbox the panel drives ---------------------------------------------------
 
-/**
- * The inboxes zapzero can drive. Gmail and Superhuman read the same mail and differ in the app that opens
- * the thread. Only WhatsApp is live; the others show what is coming, disabled, until their source ships.
- */
+/** The inboxes zapzero can drive. A Gmail thread opens in Gmail on the web. */
 const SOURCES = [
-	{ id: "gmail", name: "Gmail (browser)", server: "gmail", Icon: Mail },
-	{ id: "superhuman", name: "Superhuman", server: "gmail", Icon: Mail },
-	{ id: "deco", name: "deco.chat", server: "deco", Icon: MessagesSquare },
 	{ id: "wa", name: "WhatsApp", server: "wa", Icon: MessageCircle },
+	{ id: "deco", name: "deco.chat", server: "deco", Icon: MessagesSquare },
+	{ id: "gmail", name: "Gmail", server: "gmail", Icon: Mail },
 ] as const;
 
 /** Always visible: the inbox the panel drives now, and that it can switch. compact = the narrow top bar. */

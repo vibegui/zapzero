@@ -15,7 +15,7 @@ export type SourceItem = {
 	preview: string;
 	/** ms of the last message */
 	at: number | null;
-	/** opens the item in its own app (whatsapp://, superhuman://, https://) */
+	/** opens the item in its own app (whatsapp://, https://) */
 	url: string;
 	unread: boolean;
 	/** the owner wrote last: waiting on them, not on the owner */

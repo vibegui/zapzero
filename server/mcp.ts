@@ -177,13 +177,23 @@ function server(api: Api) {
 		"item_open",
 		{
 			description:
-				"Open a deco.chat or Gmail item (key from session's queue) in its own app on the owner's screen: the room in the browser, the thread in Superhuman (via superhuman) or Gmail. Reads nothing, marks nothing.",
-			inputSchema: {
-				key: z.string(),
-				via: z.enum(["browser", "superhuman"]).optional(),
-			},
+				"Open a deco.chat or Gmail item (key from session's queue) in its own app on the owner's screen: the room in deco.chat, the thread in Gmail on the web. Reads nothing, marks nothing.",
+			inputSchema: { key: z.string() },
 		},
 		async (a) => text(await api("items/open", a)),
+	);
+
+	s.registerTool(
+		"gmail_setup",
+		{
+			description:
+				"Gmail reaches zapzero through the owner's deco Studio (read-only). Without org: where the setup is now (login | org | connect | ready | error), checked again. With org (a Studio org slug from `decocms orgs`): saves it and checks. connect = the org has no working Gmail connection: send the owner to `url`. Never returns tokens.",
+			inputSchema: { org: z.string().optional() },
+		},
+		async (a) =>
+			text(
+				a.org === undefined ? await api("gmail?fresh=1") : await api("gmail/org", { org: a.org }),
+			),
 	);
 
 	s.registerTool(

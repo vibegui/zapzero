@@ -1,5 +1,5 @@
-// The owner's layout: zapzero on the right half of the screen, the app it drives (WhatsApp today; later
-// Superhuman, the browser) on the left half of the same screen. Asked for by the owner (Dec 16 2026). One
+// The owner's layout: zapzero on the right half of the screen, the app it drives (WhatsApp, deco.chat,
+// the browser for Gmail) on the left half of the same screen. Asked for by the owner (Dec 16 2026). One
 // bounds change through System Events, never a keystroke or click; only when the window isn't there already.
 // Needs the Accessibility permission archiving already uses; without it, nothing happens.
 
@@ -63,7 +63,7 @@ export async function placeLeft(app = "WhatsApp"): Promise<string> {
 	}
 }
 
-/** After opening a link in another app (a browser, Superhuman): whatever came to the front goes left. */
+/** After opening a link in another app (deco.chat, the browser): whatever came to the front goes left. */
 export async function placeFront(waitMs = 800) {
 	await Bun.sleep(waitMs);
 	const p = Bun.spawn(["sh", "-c", 'lsappinfo info -only name "$(lsappinfo front)"'], {

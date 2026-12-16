@@ -854,8 +854,8 @@ app.get("/api/sources", (c) =>
 			return {
 				id: source.id,
 				name: source.name,
-				// Gmail is pickable once a client is set: its screen is where the owner connects
-				ready: status != null || (source.id === "gmail" && gmailSrc.configured()),
+				// Gmail is always pickable: its screen is where the owner sets it up through deco Studio
+				ready: status != null || source.id === "gmail",
 				status,
 				count: status
 					? rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()).length
@@ -873,23 +873,16 @@ app.get("/api/items/:src", (c) => {
 	});
 });
 const ItemRef = z.object({ key: z.string().min(3).max(300), rev: z.string().max(100) });
-const SUPERHUMAN = "/Applications/Superhuman.app";
 /** a deco.chat room link as the desktop app's own: https://chat.decocms.com/b/<room>?t=<thread> → decochat://b/<room>?t=<thread> */
 const deskLink = (url: string) => url.replace(/^https:\/\/[^/]+\/(?=b\/)/, "decochat://");
 // opens the item in its own app by the link the source gave (never one from the request).
-// via superhuman: a Gmail thread opens in Superhuman (its web link, handed to the app), else Gmail web.
+// A Gmail thread opens in Gmail on the web, in the default browser.
 app.post("/api/items/open", async (c) => {
-	const p = ItemRef.pick({ key: true })
-		.extend({ via: z.enum(["browser", "superhuman"]).optional() })
-		.safeParse(await c.req.json().catch(() => null));
+	const p = ItemRef.pick({ key: true }).safeParse(await c.req.json().catch(() => null));
 	const it = p.success ? store.item(p.data.key) : null;
 	if (!it || !p.success) return c.json({ error: "item" }, 404);
 	if (!/^https:/.test(it.url)) return c.json({ error: "url" }, 400);
-	const email = gmailSrc.account();
-	if (p.data.via === "superhuman" && it.src === "gmail" && email && existsSync(SUPERHUMAN))
-		await Bun.spawn(["open", "-b", "com.superhuman.electron", gmailSrc.superhumanUrl(email, it.id)])
-			.exited;
-	else if (it.src === "deco" && (await Bun.spawn(["open", deskLink(it.url)]).exited) === 0) {
+	if (it.src === "deco" && (await Bun.spawn(["open", deskLink(it.url)]).exited) === 0) {
 		// the deco.chat desktop app took it (decochat://b/<room>?t=<thread>); no app: the web link below
 	} else await Bun.spawn(["open", it.url]).exited;
 	void placeFront();
@@ -911,26 +904,20 @@ app.post("/api/items/undo", async (c) => {
 	store.undecideItem(p.data.key, "0");
 	return c.json({ ok: true });
 });
-// Gmail: connect (the owner consents in their browser), status, disconnect. Read-only scope.
-app.get("/api/gmail", (c) =>
-	c.json({
-		configured: gmailSrc.configured(),
-		email: gmailSrc.account() || null,
-		redirect: gmailSrc.REDIRECT,
-		superhuman: existsSync(SUPERHUMAN),
-	}),
-);
-app.post("/api/gmail/connect", (c) =>
-	gmailSrc.configured()
-		? c.json({ url: gmailSrc.authUrl() })
-		: c.json(
-				{ error: "sem client OAuth: ZAP_GMAIL_CLIENT_ID e ZAP_GMAIL_CLIENT_SECRET no .env" },
-				400,
-			),
-);
-app.post("/api/gmail/disconnect", async (c) => {
-	await gmailSrc.disconnect();
+// Gmail through deco Studio: where the setup is (login, org, connection), and its two steps. Read-only.
+app.get("/api/gmail", async (c) => c.json(await gmailSrc.setup(c.req.query("fresh") === "1")));
+app.post("/api/gmail/login", (c) => {
+	gmailSrc.startLogin();
 	return c.json({ ok: true });
+});
+app.post("/api/gmail/org", async (c) => {
+	const p = z
+		.object({ org: z.string().regex(/^[\w-]{0,100}$/) })
+		.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "org" }, 400);
+	const s = await gmailSrc.setOrg(p.data.org);
+	if (s.state === "ready") void refreshSources().catch(() => {});
+	return c.json(s);
 });
 let sourcing = false;
 app.post("/api/items/refresh", (c) => {
@@ -975,22 +962,6 @@ app.all("/mcp", async (c) => {
 	});
 	for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
 	return res;
-});
-
-// Google's redirect after the owner's consent (no token: the state and PKCE verifier are the check)
-app.get("/gmail/callback", async (c) => {
-	const code = c.req.query("code");
-	const state = c.req.query("state") ?? "";
-	const r = code
-		? await gmailSrc.callback(code, state)
-		: { ok: false, why: c.req.query("error") ?? "sem código" };
-	if (r.ok) void refreshSources().catch(() => {});
-	const msg = r.ok
-		? "Gmail conectado ao zapzero (só leitura). Pode fechar esta aba."
-		: `Não conectou: ${r.why}`;
-	return c.html(
-		`<!doctype html><meta charset="utf-8"><title>zapzero</title><body style="font:16px system-ui;padding:3rem;background:#FAF7EA;color:#0A0A09">${msg.replace(/</g, "&lt;")}</body>`,
-	);
 });
 
 // The panel's own files carry no data; inside Studio they load from origin "null" in CORS mode.

@@ -4,57 +4,111 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ago, api, type RankedItem } from "./api.ts";
+import { ago, api, type GmailSetup, type RankedItem } from "./api.ts";
 
-const NAMES: Record<string, string> = {
-	deco: "deco.chat",
-	gmail: "Gmail (browser)",
-	superhuman: "Superhuman",
-};
+const NAMES: Record<string, string> = { deco: "deco.chat", gmail: "Gmail" };
 
-/** Gmail isn't connected yet: the owner consents in their browser (read-only), once. */
-function ConnectGmail({ name }: { name: string }) {
-	const g = useQuery({ queryKey: ["gmail"], queryFn: api.gmail, refetchInterval: 3000 });
+/** For an agent (Claude Code, Codex, Skydive) to do the Gmail setup; same text in skills/zapzero/SKILL.md. */
+export const GMAIL_PROMPT = `Set up Gmail in zapzero through deco Studio. Gmail stays read-only; never print tokens, addresses or message text.
+1. \`bunx decocms@latest auth whoami\`. Not logged in: run \`bunx decocms@latest auth login\` and wait while I log in in the browser.
+2. \`bunx decocms@latest orgs\`: ask me which org to use (only one: use it).
+3. \`bunx decocms@latest tools call COLLECTION_CONNECTIONS_LIST --org <org> -d '{}'\`: look for a Gmail connection (app google-gmail).
+4. None: tell me to add Gmail at https://studio.decocms.com/<org>/settings/connections, wait for me, check again.
+5. Tell zapzero the org: MCP tool gmail_setup {"org":"<org>"} (or \`zap api gmail/org '{"org":"<org>"}'\`) and tell me the state it returns.
+Never call a Gmail tool that sends, modifies, labels, archives or trashes.`;
+
+/** Gmail isn't set up yet: one sentence and one button per step (login, org, connection), all in deco Studio. */
+function SetupGmail({ s }: { s: GmailSetup }) {
+	const qc = useQueryClient();
 	const [err, setErr] = useState<string | null>(null);
-	const connect = () =>
-		api
-			.gmailConnect()
-			.then((r) => window.open(r.url, "_blank"))
+	const [copied, setCopied] = useState(false);
+	const run = (p: Promise<unknown>) =>
+		p
+			.then(() => qc.invalidateQueries({ queryKey: ["gmail"] }))
 			.catch((e) => setErr((e as Error).message));
+	const btn = "mt-5 rounded-lg bg-accent px-4 py-2 font-medium text-accent-ink";
+	const step =
+		s.state === "login" ? (
+			<>
+				<p>Entre no deco Studio: o Gmail chega ao zapzero pela conexão do Studio, só leitura.</p>
+				<button type="button" className={btn} onClick={() => run(api.gmailLogin())}>
+					Entrar no deco Studio
+				</button>
+			</>
+		) : s.state === "org" ? (
+			<>
+				<p>Escolha a org do deco Studio onde está (ou vai estar) a sua conexão do Gmail.</p>
+				<div className="mt-4 flex max-h-64 flex-col gap-1 overflow-y-auto">
+					{s.orgs.map((o) => (
+						<button
+							key={o.slug}
+							type="button"
+							className="rounded-lg border border-line px-3 py-1.5 text-left hover:bg-sunken"
+							onClick={() => run(api.gmailOrg(o.slug))}
+						>
+							{o.name} <span className="text-faint">/{o.slug}</span>
+						</button>
+					))}
+				</div>
+			</>
+		) : s.state === "connect" ? (
+			<>
+				<p>
+					Conecte o Gmail no Studio (org {s.org}): Connections, Gmail, autorize no Google.
+					{s.why && <span className="text-hot"> ({s.why})</span>}
+				</p>
+				<button type="button" className={btn} onClick={() => window.open(s.url, "_blank")}>
+					Conectar o Gmail no Studio
+				</button>
+				<div className="mt-3 flex justify-center gap-4 text-sm">
+					<button type="button" className="underline" onClick={() => run(api.gmail(true))}>
+						Já conectei
+					</button>
+					<button type="button" className="underline" onClick={() => run(api.gmailOrg(""))}>
+						Outra org
+					</button>
+				</div>
+			</>
+		) : s.state === "error" ? (
+			<>
+				<p className="text-hot">O deco Studio respondeu: {s.why}</p>
+				<button type="button" className={btn} onClick={() => run(api.gmail(true))}>
+					Tentar de novo
+				</button>
+			</>
+		) : null;
 	return (
 		<div className="grid flex-1 place-items-center p-6">
-			<div className="max-w-sm text-center">
-				<h1 className="text-lg font-semibold">Conectar o Gmail</h1>
-				<p className="mt-2 text-sm text-muted">
-					O zapzero lê a sua caixa de entrada só para ordenar o que espera você (permissão
-					gmail.readonly). Nada é arquivado, marcado como lido ou enviado. Cada conversa abre no{" "}
-					{name === "Superhuman" ? "Superhuman" : "Gmail"}.
-				</p>
-				{g.data && !g.data.configured ? (
-					<p className="mt-4 text-sm text-hot">
-						Falta o client OAuth: ZAP_GMAIL_CLIENT_ID e ZAP_GMAIL_CLIENT_SECRET no .env do zapzero
-						(redirect {g.data.redirect}).
-					</p>
-				) : (
-					<button
-						type="button"
-						onClick={connect}
-						className="mt-5 rounded-lg bg-accent px-4 py-2 font-medium text-accent-ink"
-					>
-						Conectar Gmail no navegador
-					</button>
-				)}
-				{err && <p className="mt-3 text-sm text-hot">{err}</p>}
+			<div className="max-w-sm text-center text-sm text-muted">
+				<h1 className="mb-2 text-lg font-semibold text-ink">Gmail pelo deco Studio</h1>
+				{step}
+				{err && <p className="mt-3 text-hot">{err}</p>}
+				<button
+					type="button"
+					className="mt-6 block w-full text-xs text-faint underline"
+					onClick={() =>
+						navigator.clipboard.writeText(GMAIL_PROMPT).then(() => {
+							setCopied(true);
+							setTimeout(() => setCopied(false), 2000);
+						})
+					}
+				>
+					{copied ? "Copiado" : "Copiar prompt pro seu agente"}
+				</button>
 			</div>
 		</div>
 	);
 }
 
 export function SourceList({ src: pick }: { src: string }) {
-	// Gmail and Superhuman read the same mail; they differ in the app a thread opens in
-	const src = pick === "superhuman" ? "gmail" : pick;
-	const via = pick === "superhuman" ? "superhuman" : pick === "gmail" ? "browser" : undefined;
-	const g = useQuery({ queryKey: ["gmail"], queryFn: api.gmail, enabled: src === "gmail" });
+	const src = pick;
+	// while Gmail isn't set up, the server's check is polled (it caches: a few CLI calls a minute at most)
+	const g = useQuery({
+		queryKey: ["gmail"],
+		queryFn: () => api.gmail(),
+		enabled: src === "gmail",
+		refetchInterval: (q) => (q.state.data?.state === "ready" ? false : 5000),
+	});
 	const qc = useQueryClient();
 	const q = useQuery({
 		queryKey: ["items", src],
@@ -84,7 +138,7 @@ export function SourceList({ src: pick }: { src: string }) {
 			setLast(null);
 			qc.invalidateQueries({ queryKey: ["items", src] });
 		});
-	const open = (i: RankedItem | undefined) => i && api.openItem(i.key, via).catch(() => {});
+	const open = (i: RankedItem | undefined) => i && api.openItem(i.key).catch(() => {});
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -108,7 +162,7 @@ export function SourceList({ src: pick }: { src: string }) {
 		return () => window.removeEventListener("keydown", onKey);
 	});
 	const st = q.data?.status;
-	if (src === "gmail" && g.data && !g.data.email) return <ConnectGmail name={name} />;
+	if (src === "gmail" && g.data && g.data.state !== "ready") return <SetupGmail s={g.data} />;
 	return (
 		<div className="flex min-w-0 flex-1 flex-col">
 			<div className="flex items-center gap-2 border-b border-line px-5 py-3">

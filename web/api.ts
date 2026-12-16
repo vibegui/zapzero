@@ -85,6 +85,13 @@ export type Parachute = {
 		today: { calls: number; cost: number };
 	} | null;
 };
+/** Gmail through deco Studio: where the setup is (server/sources/gmail.ts Setup). */
+export type GmailSetup =
+	| { state: "login"; why?: string }
+	| { state: "org"; orgs: { slug: string; name: string }[] }
+	| { state: "connect"; org: string; url: string; why?: string }
+	| { state: "ready"; org: string; connection: string; title: string }
+	| { state: "error"; why: string };
 export type SourceStatus = { ok: boolean; why?: string; at: number; n?: number } | null;
 export type SourceInfo = {
 	id: string;
@@ -131,13 +138,10 @@ export const api = {
 	sources: () => call<SourceInfo[]>("sources"),
 	items: (src: string) =>
 		call<{ status: SourceStatus; refreshing: boolean; items: RankedItem[] }>(`items/${src}`),
-	openItem: (key: string, via?: "browser" | "superhuman") =>
-		call<{ ok: true }>("items/open", { key, via }),
-	gmail: () =>
-		call<{ configured: boolean; email: string | null; redirect: string; superhuman: boolean }>(
-			"gmail",
-		),
-	gmailConnect: () => call<{ url: string }>("gmail/connect", {}),
+	openItem: (key: string) => call<{ ok: true }>("items/open", { key }),
+	gmail: (fresh = false) => call<GmailSetup>(`gmail${fresh ? "?fresh=1" : ""}`),
+	gmailLogin: () => call<{ ok: true }>("gmail/login", {}),
+	gmailOrg: (org: string) => call<GmailSetup>("gmail/org", { org }),
 	decideItem: (b: { key: string; rev: string; kind: "done" | "skip" | "ignore" }) =>
 		call<{ ok: true }>("items/decide", b),
 	undoItem: (b: { key: string; rev: string }) => call<{ ok: true }>("items/undo", b),
