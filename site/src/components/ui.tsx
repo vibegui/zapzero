@@ -30,10 +30,7 @@ export function Key({ children, big }: { children: ReactNode; big?: boolean }) {
 export function Logo() {
 	return (
 		<span className="logo">
-			<svg viewBox="0 0 32 32" aria-hidden="true">
-				<rect width="32" height="32" rx="9" fill="var(--accent)" />
-				<circle cx="16" cy="16" r="7" fill="none" stroke="var(--accent-ink)" strokeWidth="3.2" />
-			</svg>
+			<img src="/favicon.svg?v=3" alt="" width="28" height="28" />
 			zapzero
 		</span>
 	);
