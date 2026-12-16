@@ -1,24 +1,26 @@
 <!doctype html>
-<!-- Source of public/og-en.png (1200x630). Regenerate: Chrome --headless=new --window-size=1200,630 --force-device-scale-factor=1 --screenshot=public/og-en.png file://$PWD/og/og-en.html -->
-<html><head><meta charset="utf-8"><style>
-@font-face{font-family:Archivo;font-weight:300 900;font-stretch:62% 125%;src:url(../public/fonts/archivo-latin.woff2) format("woff2")}
+<!-- Source of public/og-en.png (1200x630). Regenerate all four: bash og/render.sh -->
+<html lang="en"><head><meta charset="utf-8"><style>
+@font-face{font-family:Phudu;font-weight:300 900;src:url(../public/fonts/phudu-latin.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;src:url(../public/fonts/inter-latin.woff2) format("woff2")}
 *{margin:0;box-sizing:border-box}
-html,body{width:1200px;height:630px;background:#0b0d0c;color:#e8ebe9;font-family:Archivo,system-ui,sans-serif;overflow:hidden}
-.glow{position:absolute;right:-180px;bottom:-260px;width:820px;height:820px;border-radius:50%;background:radial-gradient(circle,rgba(47,191,127,.30),rgba(47,191,127,0) 62%)}
-.wrap{position:relative;height:100%;padding:64px 72px;display:flex;flex-direction:column}
-.brand{display:flex;align-items:center;gap:14px;font-weight:750;font-size:30px;letter-spacing:-.02em}
-.logo{width:44px;height:44px;border-radius:12px;background:#2fbf7f;display:grid;place-items:center}
-.logo i{width:20px;height:20px;border-radius:50%;border:4.5px solid #05130c}
-.dom{margin-left:auto;font:500 22px/1 ui-monospace,"SF Mono",Menlo,monospace;color:#93a09a}
-h1{margin-top:auto;font-weight:850;font-stretch:112%;font-size:132px;line-height:.9;letter-spacing:-.045em}
-p{margin-top:26px;font-size:32px;line-height:1.25;color:#93a09a;max-width:760px;letter-spacing:-.01em}
-p b{color:#e8ebe9;font-weight:600}
-.keys{position:absolute;right:72px;bottom:64px;display:flex;gap:10px}
-.keys span{width:58px;height:58px;border-radius:12px;display:grid;place-items:center;font:700 26px/1 Archivo;background:#121514;border:1px solid #222826;box-shadow:0 4px 0 #050606;color:#e8ebe9}
-.keys span.e{color:#2fbf7f}
-</style></head><body><div class="glow"></div><div class="wrap">
-<div class="brand"><div class="logo"><i></i></div>zapzero<span class="dom">zapzero.dev</span></div>
-<h1>Clear every<br>inbox.</h1>
-<p><b>WhatsApp, Gmail and deco.chat in one queue.</b><br>Made for Skydive. Your data stays on your Mac.</p>
-<div class="keys"><span>O</span><span>D</span><span class="e">A</span></div>
+html,body{width:1200px;height:630px;background:#faf7ea;color:#0a0a09;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+.wrap{position:relative;height:100%;padding:60px 72px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;font:800 30px/1 Phudu;letter-spacing:-.01em;color:#07401a}
+.brand svg{width:40px;height:40px}
+.dom{margin-left:auto;font:600 22px/1 Inter;color:#565a4f}
+h1{margin-top:auto;font:800 98px/.93 Phudu;letter-spacing:-.02em;color:#07401a;max-width:1000px}
+h1 em{font-style:normal;background:linear-gradient(transparent 58%,#d0ec1a 58%,#d0ec1a 92%,transparent 92%);padding:0 6px;margin:0 -6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+p{margin-top:28px;font-weight:650;font-size:34px;line-height:1.2;letter-spacing:-.02em;color:#0a0a09}
+.samba{position:absolute;top:0;right:0;display:flex;height:10px;width:100%}
+.samba i{flex:1}
+.chips{display:flex;gap:10px;margin-top:30px}
+.chips span{padding:10px 20px;border-radius:999px;font:700 20px/1 Inter;letter-spacing:-.01em}
+</style></head><body>
+<div class="samba"><i style="background:#07401a"></i><i style="background:#d0ec1a"></i><i style="background:#fa7d00"></i><i style="background:#06467a"></i><i style="background:#d9cdf2"></i></div>
+<div class="wrap">
+<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#07401a"/><circle cx="16" cy="16" r="7" fill="none" stroke="#faf7ea" stroke-width="3.2"/></svg>zapzero<span class="dom">zapzero.dev</span></div>
+<h1>Accelerate your <em>Inbox Zero</em> with Skydive</h1>
+<p>WhatsApp, Gmail and deco.chat in one queue.</p>
+<div class="chips"><span style="background:#07401a;color:#d0ec1a">WhatsApp</span><span style="background:#fa7d00;color:#0a0a09">Gmail</span><span style="background:#06467a;color:#faf7ea">deco.chat</span></div>
 </div></body></html>
