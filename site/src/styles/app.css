@@ -266,13 +266,16 @@ button.btn {
   margin-right: auto;
 }
 .hero-copy {
-  padding-top: clamp(40px, 9vw, 112px);
+  padding-top: clamp(28px, 5vw, 64px);
 }
 .hero .display {
-  max-width: 9ch;
+  /* the value line under it does the explaining; the title must not push the button below the fold */
+  font-size: clamp(38px, 5.4vw, 72px);
+  line-height: 0.95;
+  max-width: 18ch;
 }
 .hero .sub {
-  margin-top: 28px;
+  margin-top: 20px;
   font-weight: 650;
   font-stretch: 104%;
   font-size: clamp(21px, 2.4vw, 30px);
@@ -1644,9 +1647,9 @@ button.btn {
   animation: pc-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pc-title {
-  font: 800 clamp(44px, 8vw, 104px) / 0.95 var(--display);
+  font: 800 clamp(38px, 5.4vw, 72px) / 0.95 var(--display);
   letter-spacing: -0.02em;
-  max-width: 14ch;
+  max-width: 18ch;
   margin-top: 16px;
   animation: pc-in 0.9s 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
