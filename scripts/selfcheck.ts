@@ -215,6 +215,45 @@ try {
 	store.replaceItems("deco", decoItems.slice(0, 1));
 	eq(store.items("deco").length, 1, "an item the source no longer lists leaves");
 
+	// Gmail: a thread's metadata as an item; not connected / bad state = a failure, never an empty inbox
+	const gm = await import("../server/sources/gmail.ts");
+	const hdr = (from: string, subject: string) => ({
+		headers: [
+			{ name: "From", value: from },
+			{ name: "Subject", value: subject },
+		],
+	});
+	const thread = (labels: string[]) => ({
+		id: "t1",
+		historyId: "77",
+		messages: [
+			{ internalDate: "1000", payload: hdr("Ana Souza <ana@example.com>", "Proposta") },
+			{
+				labelIds: labels,
+				internalDate: "2000",
+				payload: hdr("Ana Souza <ana@example.com>", "Re: Proposta"),
+			},
+		],
+	});
+	const ti = gm.threadItem(thread(["INBOX", "UNREAD"]), "dono@example.com", "pode ver?");
+	eq(
+		[ti?.title, ti?.who, ti?.rev, ti?.at, ti?.unread, ti?.mine],
+		["Re: Proposta", "Ana Souza", "77", 2000, true, false],
+		"gmail thread item",
+	);
+	eq(gm.threadItem(thread(["SENT"]), "dono@example.com", "")?.mine, true, "owner wrote last");
+	ok(
+		ti?.url.startsWith("https://mail.google.com/mail/u/dono%40example.com/#inbox/t1"),
+		"gmail web link",
+	);
+	const notConnected = await gm.gmail.list();
+	ok(!notConnected.ok, "not connected is a failure");
+	eq(
+		(await gm.callback("code", "wrong-state")).ok,
+		false,
+		"a callback without our state is refused",
+	);
+
 	console.log(`selfcheck ok: ${chats.length} fake chats read, inbox and stats built`);
 } finally {
 	rmSync(root, { recursive: true, force: true });

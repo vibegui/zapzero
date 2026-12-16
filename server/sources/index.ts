@@ -2,11 +2,13 @@
 import * as ai from "../ai.ts";
 import * as store from "../store.ts";
 import { decochat } from "./decochat.ts";
+import { gmail } from "./gmail.ts";
 import type { Source } from "./types.ts";
 
 /** Per source: Jev caps per run (items, dollars). */
 export const SOURCES: { source: Source; cap: { items: number; cost: number } }[] = [
 	{ source: decochat, cap: { items: 200, cost: 0.05 } },
+	{ source: gmail, cap: { items: 400, cost: 0.5 } },
 ];
 
 export async function refreshSources(say: (s: string) => void = console.log) {

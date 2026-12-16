@@ -29,6 +29,7 @@ import {
 import { handleMcp } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
 import * as skydive from "./skydive.ts";
+import * as gmailSrc from "./sources/gmail.ts";
 import { refreshSources, SOURCES } from "./sources/index.ts";
 import { openUrl } from "./sources/whatsapp.ts";
 import { cohorts, type Who, weekOf } from "./stats.ts";
@@ -780,7 +781,8 @@ app.get("/api/sources", (c) =>
 			return {
 				id: source.id,
 				name: source.name,
-				ready: status != null,
+				// Gmail is pickable once a client is set: its screen is where the owner connects
+				ready: status != null || (source.id === "gmail" && gmailSrc.configured()),
 				status,
 				count: status
 					? rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()).length
@@ -798,13 +800,21 @@ app.get("/api/items/:src", (c) => {
 	});
 });
 const ItemRef = z.object({ key: z.string().min(3).max(300), rev: z.string().max(100) });
-// opens the item in its own app by the link the source gave (never one from the request)
+const SUPERHUMAN = "/Applications/Superhuman.app";
+// opens the item in its own app by the link the source gave (never one from the request).
+// via superhuman: a Gmail thread opens in Superhuman (its web link, handed to the app), else Gmail web.
 app.post("/api/items/open", async (c) => {
-	const p = ItemRef.pick({ key: true }).safeParse(await c.req.json().catch(() => null));
+	const p = ItemRef.pick({ key: true })
+		.extend({ via: z.enum(["browser", "superhuman"]).optional() })
+		.safeParse(await c.req.json().catch(() => null));
 	const it = p.success ? store.item(p.data.key) : null;
-	if (!it) return c.json({ error: "item" }, 404);
-	if (!/^(https:|superhuman:)/.test(it.url)) return c.json({ error: "url" }, 400);
-	await Bun.spawn(["open", it.url]).exited;
+	if (!it || !p.success) return c.json({ error: "item" }, 404);
+	if (!/^https:/.test(it.url)) return c.json({ error: "url" }, 400);
+	const email = gmailSrc.account();
+	if (p.data.via === "superhuman" && it.src === "gmail" && email && existsSync(SUPERHUMAN))
+		await Bun.spawn(["open", "-b", "com.superhuman.electron", gmailSrc.superhumanUrl(email, it.id)])
+			.exited;
+	else await Bun.spawn(["open", it.url]).exited;
 	void placeFront();
 	return c.json({ ok: true });
 });
@@ -822,6 +832,27 @@ app.post("/api/items/undo", async (c) => {
 	if (!p.success) return c.json({ error: "invalid" }, 400);
 	store.undecideItem(p.data.key, p.data.rev);
 	store.undecideItem(p.data.key, "0");
+	return c.json({ ok: true });
+});
+// Gmail: connect (the owner consents in their browser), status, disconnect. Read-only scope.
+app.get("/api/gmail", (c) =>
+	c.json({
+		configured: gmailSrc.configured(),
+		email: gmailSrc.account() || null,
+		redirect: gmailSrc.REDIRECT,
+		superhuman: existsSync(SUPERHUMAN),
+	}),
+);
+app.post("/api/gmail/connect", (c) =>
+	gmailSrc.configured()
+		? c.json({ url: gmailSrc.authUrl() })
+		: c.json(
+				{ error: "sem client OAuth: ZAP_GMAIL_CLIENT_ID e ZAP_GMAIL_CLIENT_SECRET no .env" },
+				400,
+			),
+);
+app.post("/api/gmail/disconnect", async (c) => {
+	await gmailSrc.disconnect();
 	return c.json({ ok: true });
 });
 let sourcing = false;
@@ -867,6 +898,22 @@ app.all("/mcp", async (c) => {
 	});
 	for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
 	return res;
+});
+
+// Google's redirect after the owner's consent (no token: the state and PKCE verifier are the check)
+app.get("/gmail/callback", async (c) => {
+	const code = c.req.query("code");
+	const state = c.req.query("state") ?? "";
+	const r = code
+		? await gmailSrc.callback(code, state)
+		: { ok: false, why: c.req.query("error") ?? "sem código" };
+	if (r.ok) void refreshSources().catch(() => {});
+	const msg = r.ok
+		? "Gmail conectado ao zapzero (só leitura). Pode fechar esta aba."
+		: `Não conectou: ${r.why}`;
+	return c.html(
+		`<!doctype html><meta charset="utf-8"><title>zapzero</title><body style="font:16px system-ui;padding:3rem;background:#FAF7EA;color:#0A0A09">${msg.replace(/</g, "&lt;")}</body>`,
+	);
 });
 
 // The panel's own files carry no data; inside Studio they load from origin "null" in CORS mode.

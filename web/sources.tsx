@@ -6,9 +6,55 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ago, api, type RankedItem } from "./api.ts";
 
-const NAMES: Record<string, string> = { deco: "deco.chat", gmail: "Gmail" };
+const NAMES: Record<string, string> = {
+	deco: "deco.chat",
+	gmail: "Gmail (browser)",
+	superhuman: "Superhuman",
+};
 
-export function SourceList({ src }: { src: string }) {
+/** Gmail isn't connected yet: the owner consents in their browser (read-only), once. */
+function ConnectGmail({ name }: { name: string }) {
+	const g = useQuery({ queryKey: ["gmail"], queryFn: api.gmail, refetchInterval: 3000 });
+	const [err, setErr] = useState<string | null>(null);
+	const connect = () =>
+		api
+			.gmailConnect()
+			.then((r) => window.open(r.url, "_blank"))
+			.catch((e) => setErr((e as Error).message));
+	return (
+		<div className="grid flex-1 place-items-center p-6">
+			<div className="max-w-sm text-center">
+				<h1 className="text-lg font-semibold">Conectar o Gmail</h1>
+				<p className="mt-2 text-sm text-muted">
+					O zapzero lê a sua caixa de entrada só para ordenar o que espera você (permissão
+					gmail.readonly). Nada é arquivado, marcado como lido ou enviado. Cada conversa abre no{" "}
+					{name === "Superhuman" ? "Superhuman" : "Gmail"}.
+				</p>
+				{g.data && !g.data.configured ? (
+					<p className="mt-4 text-sm text-hot">
+						Falta o client OAuth: ZAP_GMAIL_CLIENT_ID e ZAP_GMAIL_CLIENT_SECRET no .env do zapzero
+						(redirect {g.data.redirect}).
+					</p>
+				) : (
+					<button
+						type="button"
+						onClick={connect}
+						className="mt-5 rounded-lg bg-accent px-4 py-2 font-medium text-accent-ink"
+					>
+						Conectar Gmail no navegador
+					</button>
+				)}
+				{err && <p className="mt-3 text-sm text-hot">{err}</p>}
+			</div>
+		</div>
+	);
+}
+
+export function SourceList({ src: pick }: { src: string }) {
+	// Gmail and Superhuman read the same mail; they differ in the app a thread opens in
+	const src = pick === "superhuman" ? "gmail" : pick;
+	const via = pick === "superhuman" ? "superhuman" : pick === "gmail" ? "browser" : undefined;
+	const g = useQuery({ queryKey: ["gmail"], queryFn: api.gmail, enabled: src === "gmail" });
 	const qc = useQueryClient();
 	const q = useQuery({
 		queryKey: ["items", src],
@@ -19,7 +65,7 @@ export function SourceList({ src }: { src: string }) {
 	const [sel, setSel] = useState(0);
 	const [last, setLast] = useState<{ item: RankedItem; text: string } | null>(null);
 	const cur = items[Math.min(sel, items.length - 1)];
-	const name = NAMES[src] ?? src;
+	const name = NAMES[pick] ?? pick;
 	const decide = useMutation({
 		mutationFn: (b: { item: RankedItem; kind: "done" | "skip" | "ignore" }) =>
 			api.decideItem({ key: b.item.key, rev: b.item.rev, kind: b.kind }),
@@ -38,7 +84,7 @@ export function SourceList({ src }: { src: string }) {
 			setLast(null);
 			qc.invalidateQueries({ queryKey: ["items", src] });
 		});
-	const open = (i: RankedItem | undefined) => i && api.openItem(i.key).catch(() => {});
+	const open = (i: RankedItem | undefined) => i && api.openItem(i.key, via).catch(() => {});
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -62,6 +108,7 @@ export function SourceList({ src }: { src: string }) {
 		return () => window.removeEventListener("keydown", onKey);
 	});
 	const st = q.data?.status;
+	if (src === "gmail" && g.data && !g.data.email) return <ConnectGmail name={name} />;
 	return (
 		<div className="flex min-w-0 flex-1 flex-col">
 			<div className="flex items-center gap-2 border-b border-line px-5 py-3">

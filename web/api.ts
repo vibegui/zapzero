@@ -113,7 +113,13 @@ export const api = {
 	sources: () => call<SourceInfo[]>("sources"),
 	items: (src: string) =>
 		call<{ status: SourceStatus; refreshing: boolean; items: RankedItem[] }>(`items/${src}`),
-	openItem: (key: string) => call<{ ok: true }>("items/open", { key }),
+	openItem: (key: string, via?: "browser" | "superhuman") =>
+		call<{ ok: true }>("items/open", { key, via }),
+	gmail: () =>
+		call<{ configured: boolean; email: string | null; redirect: string; superhuman: boolean }>(
+			"gmail",
+		),
+	gmailConnect: () => call<{ url: string }>("gmail/connect", {}),
 	decideItem: (b: { key: string; rev: string; kind: "done" | "skip" | "ignore" }) =>
 		call<{ ok: true }>("items/decide", b),
 	undoItem: (b: { key: string; rev: string }) => call<{ ok: true }>("items/undo", b),
