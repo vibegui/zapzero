@@ -1,5 +1,5 @@
 // Parachute: is Skydive in use, for how long, and how much of the week's quota is left. No AI, read-only:
-// a process poll (no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
+// the front app (lsappinfo, no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
 
 import * as focus from "./focus.ts";
 import { parseQuota, type Quota, runsOutAt, type Session, summary, tick } from "./parachute.ts";
@@ -7,8 +7,6 @@ import * as store from "./store.ts";
 
 export type { Quota, Session };
 
-/** Skydive's process name, matched exactly (pgrep -x: a command line that merely mentions it doesn't count). Config, for tests. */
-const PROC = process.env.ZAP_SKYDIVE_PROC ?? "Skydive";
 const CODEX = process.env.ZAP_CODEX ?? "codex";
 const QUOTA_EVERY = 5 * 60_000;
 async function out(cmd: string[], ms = 5000) {
@@ -19,7 +17,19 @@ async function out(cmd: string[], ms = 5000) {
 	return { code: await p.exited, text };
 }
 
-export const isRunning = async () => (await out(["pgrep", "-x", PROC])).code === 0;
+/** Skydive's bundle id. Config, for tests. */
+const BUNDLE = process.env.ZAP_SKYDIVE_BUNDLE ?? "com.openai.sky.dive";
+/** after Skydive leaves the front, the session waits this long before ending: a quick look at WhatsApp doesn't end it */
+export const FRONT_GRACE_MS = 2 * 60_000;
+let lastFront = 0;
+
+/** Skydive's window in front (lsappinfo: no permission), or in front less than FRONT_GRACE_MS ago. Running in the background doesn't count. */
+export async function inUse(now = Date.now()) {
+	const front = (await out(["lsappinfo", "front"])).text.trim();
+	const info = front ? (await out(["lsappinfo", "info", "-only", "bundleid", front])).text : "";
+	if (info.includes(`"${BUNDLE}"`)) lastFront = now;
+	return lastFront > 0 && now - lastFront < FRONT_GRACE_MS;
+}
 
 /** ms since the last keyboard or mouse event; 0 when unknown (counts as in use) */
 export async function idleMs() {
@@ -107,7 +117,7 @@ export function start(onEnd?: (s: Session) => void) {
 		if (busy) return;
 		busy = true;
 		try {
-			const running = await isRunning();
+			const running = await inUse();
 			const idle = running ? await idleMs() : 0;
 			const q = quota();
 			const now = Date.now();
