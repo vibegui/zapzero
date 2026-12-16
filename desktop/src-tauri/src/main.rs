@@ -54,18 +54,20 @@ fn token() -> Option<String> {
         .map(|t| t.trim().to_string())
 }
 
-/// Where the owner left the window: "x y w h", physical pixels. Absent = first launch.
-fn saved_bounds() -> Option<(i32, i32, u32, u32)> {
+/// Where the owner left the window: "x y w h" in points (global, top-left origin). Absent = first launch.
+fn saved_bounds() -> Option<(f64, f64, f64, f64)> {
     let s = std::fs::read_to_string(format!("{}/window", data_dir())).ok()?;
-    let v: Vec<i64> = s.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    let v: Vec<f64> = s.split_whitespace().filter_map(|x| x.parse().ok()).collect();
     match v[..] {
-        [x, y, w, h] if w > 0 && h > 0 => Some((x as i32, y as i32, w as u32, h as u32)),
+        [x, y, w, h] if w > 0.0 && h > 0.0 => Some((x, y, w, h)),
         _ => None,
     }
 }
 
+/// Points, not pixels: a window that moves between a Retina screen and an external one keeps its place.
 fn save_bounds(w: &tauri::WebviewWindow) {
-    if let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) {
+    if let (Ok(p), Ok(s), Ok(f)) = (w.outer_position(), w.outer_size(), w.scale_factor()) {
+        let (p, s) = (p.to_logical::<f64>(f), s.to_logical::<f64>(f));
         let _ = std::fs::write(
             format!("{}/window", data_dir()),
             format!("{} {} {} {}", p.x, p.y, s.width, s.height),
@@ -73,26 +75,34 @@ fn save_bounds(w: &tauri::WebviewWindow) {
     }
 }
 
+/// The screen's visible area (below the menu bar, above the Dock), in points.
+fn work_area(m: &tauri::Monitor) -> (f64, f64, f64, f64) {
+    let a = m.work_area();
+    let f = m.scale_factor();
+    let p = a.position.to_logical::<f64>(f);
+    let s = a.size.to_logical::<f64>(f);
+    (p.x, p.y, s.width, s.height)
+}
+
 /// The owner's last place for the window, if it is still on a screen; else the right half of the screen's
-/// visible area (below the menu bar, above the Dock). The app opened beside it takes the left half.
-fn place(w: &tauri::WebviewWindow) {
+/// visible area. The app opened beside it takes the left half. Returns the window's screen.
+fn place(w: &tauri::WebviewWindow) -> Option<tauri::Monitor> {
     if let Some((x, y, width, height)) = saved_bounds() {
-        if let Ok(Some(_)) = w.monitor_from_point(x as f64 + 40.0, y as f64 + 20.0) {
-            let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
-            let _ = w.set_size(tauri::PhysicalSize::new(width, height));
-            return;
+        if let Ok(Some(m)) = w.monitor_from_point(x + 40.0, y + 20.0) {
+            let _ = w.set_position(tauri::LogicalPosition::new(x, y));
+            let _ = w.set_size(tauri::LogicalSize::new(width, height));
+            return Some(m);
         }
     }
     let m = match w.current_monitor() {
-        Ok(Some(m)) => Some(m),
-        _ => w.primary_monitor().ok().flatten(),
+        Ok(Some(m)) => m,
+        _ => w.primary_monitor().ok().flatten()?,
     };
-    if let Some(m) = m {
-        let a = m.work_area();
-        let half = a.size.width / 2;
-        let _ = w.set_position(tauri::PhysicalPosition::new(a.position.x + half as i32, a.position.y));
-        let _ = w.set_size(tauri::PhysicalSize::new(a.size.width - half, a.size.height));
-    }
+    let (x, y, width, height) = work_area(&m);
+    let half = (width / 2.0).round();
+    let _ = w.set_position(tauri::LogicalPosition::new(x + half, y));
+    let _ = w.set_size(tauri::LogicalSize::new(width - half, height));
+    Some(m)
 }
 
 /// One request to the local server. HTTP/1.0, so the body is never chunked and ends when the socket closes.
@@ -348,7 +358,7 @@ fn main() {
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true);
             let window = builder.build()?;
-            place(&window);
+            let screen = place(&window);
 
             // Parachute's HUD: small, above every window and Space, never takes the keyboard. Opens when a
             // Skydive session starts; closing it hides it until the next one (or the menu's "Parachute")
@@ -365,12 +375,9 @@ fn main() {
                 .on_navigation(|url| !external(url))
                 .build()?;
             // top right of zapzero's screen, inside its visible area
-            if let Ok(Some(m)) = window.current_monitor() {
-                let a = m.work_area();
-                let s = m.scale_factor();
-                let x = a.position.x as f64 / s + a.size.width as f64 / s - 280.0;
-                let y = a.position.y as f64 / s + 20.0;
-                let _ = hud.set_position(tauri::LogicalPosition::new(x, y));
+            if let Some(m) = screen {
+                let (x, y, width, _) = work_area(&m);
+                let _ = hud.set_position(tauri::LogicalPosition::new(x + width - 280.0, y + 20.0));
             }
             let hw = hud.clone();
             hud.on_window_event(move |e| {
