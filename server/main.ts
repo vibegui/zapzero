@@ -768,8 +768,81 @@ app.post("/api/focus", async (c) => {
 		.safeParse(await c.req.json().catch(() => null));
 	if (!p.success) return c.json({ error: "invalid" }, 400);
 	if (!skydive.acceptFocus(p.data.mode)) return c.json({ error: "session" }, 409);
+	// inbox zero, on the owner's click: the panel goes to the first chat of the queue (as `show` does)
+	if (p.data.mode === "inbox_zero") {
+		const first = queue(1)[0];
+		if (first?.src === "wa" && first.pk) {
+			goto = { pk: first.pk, at: Date.now() };
+			if (existsSync("/Applications/zapzero.app")) Bun.spawnSync(["open", "-g", "-a", "zapzero"]);
+		}
+	}
 	return c.json(skydive.status());
 });
+app.post("/api/parachute/goal", async (c) => {
+	const p = z
+		.object({ pct: z.number().min(1).max(100).nullable() })
+		.safeParse(await c.req.json().catch(() => null));
+	if (!p.success) return c.json({ error: "invalid" }, 400);
+	skydive.setGoal(p.data.pct);
+	return c.json(skydive.status());
+});
+
+/**
+ * One queue for a session with Skydive, every source: WhatsApp's urgent chats, then what's urgent elsewhere
+ * (urgency ≥ 2), then this week's chats, then the rest of the other sources, then older chats.
+ */
+type QueueItem = {
+	src: string;
+	/** WhatsApp: pk and lastPk (decide/show); other sources: key and rev (items/decide) */
+	pk?: number;
+	lastPk?: number | null;
+	key?: string;
+	rev?: string;
+	title: string;
+	reason: string;
+	at: number | null;
+	brief?: { decisao: string; pendente: string } | null;
+	preview?: string;
+};
+function queue(limit = 20): QueueItem[] {
+	const box = buildInbox(
+		wa.chats(),
+		store.triages(),
+		store.drafts(),
+		store.decisions(),
+		Date.now(),
+		pendingInvites(),
+		store.briefs(),
+	);
+	const w = (id: "urgente" | "semana" | "antigas") =>
+		box[id].map((i) => ({
+			src: "wa",
+			pk: i.pk,
+			lastPk: i.lastPk,
+			title: i.name,
+			reason: i.reason,
+			at: i.lastAt,
+			brief: i.brief && { decisao: i.brief.decisao, pendente: i.brief.pendente },
+		}));
+	const others = SOURCES.flatMap(({ source }) =>
+		rankItems(store.items(source.id), store.itemTriages(), store.itemDecisions()),
+	).map((i) => ({
+		src: i.src,
+		key: i.key,
+		rev: i.rev,
+		title: i.title,
+		reason: i.reason,
+		at: i.at,
+		preview: i.preview.slice(0, 200),
+		urgencia: i.urgencia,
+	}));
+	const hot = others.filter((i) => (i.urgencia ?? 0) >= 2);
+	const rest = others.filter((i) => (i.urgencia ?? 0) < 2);
+	return [...w("urgente"), ...hot, ...w("semana"), ...rest, ...w("antigas")]
+		.slice(0, limit)
+		.map(({ urgencia: _, ...i }: QueueItem & { urgencia?: number | null }) => i);
+}
+app.get("/api/queue", (c) => c.json(queue(Number(c.req.query("limit") ?? 20) || 20)));
 
 // ---- the other sources (deco.chat, Gmail): read-only lists, opened by link ----------------------
 

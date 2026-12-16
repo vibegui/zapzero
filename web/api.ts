@@ -49,13 +49,31 @@ export type Stats = {
 	usage: Record<string, Partial<Record<DecisionKind, number>>>;
 	unread: Record<Who, number>;
 };
+type SessionSummary = { decided: number; perMin: number | null; spent: number | null };
+type SessionDone = SessionRow & SessionSummary;
+export type QueueItem = {
+	src: string;
+	pk?: number;
+	lastPk?: number | null;
+	key?: string;
+	rev?: string;
+	title: string;
+	reason: string;
+	at: number | null;
+};
 /** /api/parachute: Skydive in use, the session clock, the week's quota (null = sem dado) */
 export type Parachute = {
 	running: boolean;
 	session: { start: number; activeMs: number; idle: boolean; pctStart: number | null } | null;
 	quota: Quota | null;
-	last: SessionRow | null;
-	recent: SessionRow[];
+	last: SessionDone | null;
+	recent: SessionDone[];
+	/** this session so far */
+	now: SessionSummary | null;
+	/** the owner's cap per session, % of the week */
+	goal: number | null;
+	/** at this pace the week's quota runs out then (ms); null = it lasts to the reset */
+	runsOutAt: number | null;
 	/** focus mode, during a session only */
 	focus: {
 		front: { app: string; mode: string | null } | null;
@@ -125,6 +143,8 @@ export const api = {
 	undoItem: (b: { key: string; rev: string }) => call<{ ok: true }>("items/undo", b),
 	refreshItems: () => call<{ ok: true }>("items/refresh", {}),
 	focus: (mode: string | null) => call<Parachute>("focus", { mode }),
+	goal: (pct: number | null) => call<Parachute>("parachute/goal", { pct }),
+	queue: (limit = 1) => call<QueueItem[]>(`queue?limit=${limit}`),
 	decisions: () => call<DecisionRow[]>("decisions"),
 	decide: (b: {
 		pk: number;

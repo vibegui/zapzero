@@ -127,3 +127,38 @@ export function suggestMode(log: { at: number; mode: string | null }[], now: num
 	}
 	return [...ms].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
+
+// ---- the loop with Skydive (phase 6) --------------------------------------------------------
+
+/**
+ * Pure: when the week's quota runs out at the pace of the last readings (at ms, used %), or null when it
+ * lasts until the reset (or there is no pace yet: under an hour of readings, or nothing spent).
+ */
+export function runsOutAt(
+	readings: { at: number; used: number }[],
+	resetsAt: number | null,
+	now: number,
+): number | null {
+	const r = readings.filter((x) => x.at <= now).sort((a, b) => a.at - b.at);
+	const first = r[0];
+	const last = r.at(-1);
+	if (!first || !last || last.at - first.at < 3_600_000 || last.used <= first.used) return null;
+	const perMs = (last.used - first.used) / (last.at - first.at);
+	const at = last.at + (100 - last.used) / perMs;
+	return resetsAt != null && at >= resetsAt ? null : Math.round(at);
+}
+
+/** Pure: what a session did. perMin over time in use; spent = the week's % it used (null = no reading). */
+export function summary(
+	decided: number,
+	activeMs: number,
+	pctStart: number | null,
+	pctEnd: number | null,
+) {
+	const min = activeMs / 60_000;
+	return {
+		decided,
+		perMin: min >= 1 ? Math.round((decided / min) * 10) / 10 : null,
+		spent: pctStart != null && pctEnd != null ? Math.max(0, pctEnd - pctStart) : null,
+	};
+}

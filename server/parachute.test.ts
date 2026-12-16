@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { focusAllowed, focusKind, IDLE_MS, parseQuota, suggestMode, tick } from "./parachute.ts";
+import {
+	focusAllowed,
+	focusKind,
+	IDLE_MS,
+	parseQuota,
+	runsOutAt,
+	suggestMode,
+	summary,
+	tick,
+} from "./parachute.ts";
 
 test("a session starts with Skydive, counts only time in use, ends when it quits", () => {
 	let r = tick(null, true, 0, 1000, 92);
@@ -72,4 +81,39 @@ test("focus: the suggested mode is where the session spent most time", () => {
 	expect(suggestMode(log, 5000)).toBe("inbox_zero");
 	expect(suggestMode(log, 2500)).toBe("codigo");
 	expect(suggestMode([], 1)).toBeNull();
+});
+
+test("pace: the quota runs out before the reset at this pace, or null", () => {
+	const h = 3_600_000;
+	const r = [
+		{ at: 0, used: 50 },
+		{ at: 2 * h, used: 60 },
+	];
+	expect(runsOutAt(r, 100 * h, 2 * h)).toBe(10 * h); // 5%/h: 40% left = 8 h more
+	expect(runsOutAt(r, 5 * h, 2 * h)).toBeNull(); // resets first
+	expect(
+		runsOutAt(
+			[
+				{ at: 0, used: 50 },
+				{ at: h / 2, used: 60 },
+			],
+			null,
+			h,
+		),
+	).toBeNull(); // under an hour
+	expect(
+		runsOutAt(
+			[
+				{ at: 0, used: 50 },
+				{ at: 2 * h, used: 50 },
+			],
+			null,
+			2 * h,
+		),
+	).toBeNull();
+});
+
+test("session summary: decisions per minute in use and the week's % spent", () => {
+	expect(summary(12, 20 * 60_000, 40, 46)).toEqual({ decided: 12, perMin: 0.6, spent: 6 });
+	expect(summary(3, 30_000, null, 50)).toEqual({ decided: 3, perMin: null, spent: null });
 });

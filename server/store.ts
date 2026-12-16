@@ -786,3 +786,28 @@ export const setSourceStatus = (
 	src: string,
 	s: { ok: boolean; why?: string; at: number; n?: number },
 ) => kvSet(`source:${src}`, JSON.stringify(s));
+
+// ---- Parachute: pace and session results (phase 6) ------------------------------------------
+
+/** Each quota reading, for the pace ("at this pace it runs out Thursday"). */
+db.run("create table if not exists quota_log (at integer, used real)");
+export const logQuota = (at: number, used: number) =>
+	db.query("insert into quota_log values (?, ?)").run(at, used);
+export const quotaLog = (since: number) =>
+	db
+		.query<{ at: number; used: number }, [number]>(
+			"select at, used from quota_log where at > ? order by at",
+		)
+		.all(since);
+/** Decisions the owner made between two times, every source: what a session got done. */
+export const decidedBetween = (from: number, to: number) =>
+	(db
+		.query<{ n: number }, [number, number]>(
+			"select count(*) n from decisions where at >= ? and at <= ?",
+		)
+		.get(from, to)?.n ?? 0) +
+	(db
+		.query<{ n: number }, [number, number]>(
+			"select count(*) n from item_decisions where at >= ? and at <= ?",
+		)
+		.get(from, to)?.n ?? 0);

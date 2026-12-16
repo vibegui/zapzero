@@ -2,7 +2,7 @@
 // a process poll (no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
 
 import * as focus from "./focus.ts";
-import { parseQuota, type Quota, type Session, tick } from "./parachute.ts";
+import { parseQuota, type Quota, runsOutAt, type Session, summary, tick } from "./parachute.ts";
 import * as store from "./store.ts";
 
 export type { Quota, Session };
@@ -79,7 +79,10 @@ async function refreshQuota() {
 	quotaReading = true;
 	try {
 		const q = await readQuota();
-		if (q) store.kvSet("parachute:quota", JSON.stringify(q));
+		if (q) {
+			store.kvSet("parachute:quota", JSON.stringify(q));
+			store.logQuota(q.at, q.usedPercent);
+		}
 	} finally {
 		quotaReading = false;
 	}
@@ -138,6 +141,20 @@ export function start(onEnd?: (s: Session) => void) {
 	if (!quota()) void refreshQuota();
 	return setInterval(() => void loop(), 2000);
 }
+/** The owner's cap per session, in % of the week (null = none). */
+export const goal = (): number | null => JSON.parse(store.kvGet("parachute:goal") ?? "null");
+export const setGoal = (pct: number | null) => store.kvSet("parachute:goal", JSON.stringify(pct));
+
+const withSummary = (s: store.SessionRow) => ({
+	...s,
+	...summary(
+		store.decidedBetween(s.start, s.end ?? Date.now()),
+		s.active_ms,
+		s.pct_start,
+		s.pct_end,
+	),
+});
+
 export function status() {
 	return {
 		running: current != null,
@@ -149,7 +166,23 @@ export function status() {
 		},
 		quota: quota(),
 		focus: focus.status(current?.id ?? null),
-		last: store.lastSessions(1)[0] ?? null,
-		recent: store.lastSessions(10),
+		last: store.lastSessions(1).map(withSummary)[0] ?? null,
+		recent: store.lastSessions(10).map(withSummary),
+		/** this session so far: decisions, per minute, % of the week spent */
+		now:
+			current &&
+			summary(
+				store.decidedBetween(current.start, Date.now()),
+				current.activeMs,
+				current.pctStart,
+				quota()?.usedPercent ?? null,
+			),
+		goal: goal(),
+		/** at the pace of the last 24 h of readings, when the week's quota runs out (null = it lasts) */
+		runsOutAt: runsOutAt(
+			store.quotaLog(Date.now() - 86_400_000),
+			quota()?.resetsAt ?? null,
+			Date.now(),
+		),
 	};
 }
