@@ -45,7 +45,7 @@ The panel is in Portuguese or English (setup asks).
 
 ### The app
 
-[Download zapzero for Mac](https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg) (Apple Silicon), drag it to Applications and open it. It isn't signed by Apple yet: the first time, go to **System Settings → Privacy & Security → Open Anyway**. Then give **zapzero** Full Disk Access (same pane, Full Disk Access) and open it again.
+[Download zapzero for Mac](https://github.com/vibegui/zapzero/releases/latest/download/zapzero-mac.dmg) (Apple Silicon), drag it to Applications and open it. It is signed and notarized by Apple. Give **zapzero** Full Disk Access (**System Settings → Privacy & Security → Full Disk Access**) and open it again.
 
 The app starts zapzero's server on your Mac (`desktop/`, Tauri; the server is a `bun build --compile` sidecar) and shows the panel in a window. Quitting the app stops the server. If the launchd server from `bun run setup` is running, the app uses it. Build it yourself with `bun run desktop`.
 
@@ -132,6 +132,19 @@ WhatsApp Desktop's SQLite ──read-only copy──▶ snapshot (every 15 min)
 bun run dev      # API on :8810 + Vite on :5188 with HMR
 bun test && bun run check && bunx biome check --write .
 ```
+
+### Signed release
+
+`bun run desktop` signs the app and the server sidecar with the Developer ID set in `desktop/src-tauri/tauri.conf.json` (hardened runtime, `Entitlements.plist`: `allow-jit` for Bun, Apple Events for archiving). Notarize with a `notarytool` keychain profile (`xcrun notarytool store-credentials zapzero`, once):
+
+```sh
+bun run desktop
+DMG=desktop/src-tauri/target/release/bundle/dmg/zapzero_*_aarch64.dmg
+xcrun notarytool submit $DMG --keychain-profile zapzero --wait
+xcrun stapler staple $DMG && spctl -a -vv -t open --context context:primary-signature $DMG
+```
+
+Upload it to the GitHub release as `zapzero-mac.dmg`.
 
 ## The local database (WhatsApp Mac, 2026)
 
