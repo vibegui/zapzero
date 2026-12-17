@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Who } from "../server/stats.ts";
 import { ago, api, type Stats } from "./api.ts";
 import { COLUMN, useInbox, useOpenChat } from "./app.tsx";
@@ -202,7 +202,13 @@ const dayLabel = (d: Date) =>
  * A year of squares like GitHub's contributions: each day, how many people whose last message (still unanswered)
  * landed then. Same "waiting" as the lists: snoozed, archived, decided and ignored ones are not here.
  */
-export function WaitingGrid({ className }: { className?: string }) {
+export function WaitingGrid({
+	className,
+	source = "all",
+}: {
+	className?: string;
+	source?: string;
+}) {
 	const inbox = useInbox().data;
 	// same keys as the source screens: one cache, read from zapzero's own store (no upstream call)
 	const deco = useQuery({
@@ -216,7 +222,9 @@ export function WaitingGrid({ className }: { className?: string }) {
 		refetchInterval: 60_000,
 	});
 	const openChat = useOpenChat();
-	const [src, setSrc] = useState("all");
+	const [src, setSrc] = useState(source);
+	// the panel switched inbox: follow it
+	useEffect(() => setSrc(source), [source]);
 	const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
 	const [sel, setSel] = useState<number | null>(null);
 	const card = useRef<HTMLDivElement>(null);

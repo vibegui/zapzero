@@ -216,6 +216,7 @@ export function Shell() {
 				{/* who is waiting, by the day they last wrote: right under the strip, same width */}
 				{path !== "/desempenho" && (
 					<WaitingGrid
+						source={path.match(/^\/s\/(deco|gmail)$/)?.[1] ?? "wa"}
 						className={clsx("pt-2", /^\/(c|a|s)\/|^\/decisoes/.test(path) ? "px-5" : COLUMN)}
 					/>
 				)}
