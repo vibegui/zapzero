@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
 	blocked,
 	gapWait,
+	image,
 	LIMIT0,
 	type LiCfg,
 	mutualCount,
@@ -111,6 +112,7 @@ test("normalizeSearch: people from the search page", () => {
 			id: "ana-exemplo",
 			mutual: 5,
 			mutualText: "Bruno Teste and 4 other mutual connections",
+			photo: null,
 		},
 		{
 			name: "Ana Exemplo Souza",
@@ -120,6 +122,7 @@ test("normalizeSearch: people from the search page", () => {
 			id: "ana-souza-0",
 			mutual: null,
 			mutualText: null,
+			photo: null,
 		},
 	]);
 	expect(normalizeSearch(SEARCH, "companies").map((h) => h.id)).toEqual(["ficticia"]);
@@ -203,6 +206,7 @@ test("normalizeProfile: the asked person, her roles newest first, current role, 
 		industry: null,
 		url: "https://www.linkedin.com/in/ana-exemplo/",
 		id: "ana-exemplo",
+		photo: null,
 		current: { title: "Head of Growth", company: "Fictícia SA" },
 		experience: [
 			{
@@ -275,4 +279,89 @@ test("normalizeProfile: with several ongoing roles, the current one is the one t
 		title: "Head of Growth",
 		company: "Fictícia SA",
 	});
+});
+
+const IMG = (n: string) => ({
+	rootUrl: `https://media.example.test/${n}/`,
+	artifacts: [
+		{ width: 800, fileIdentifyingUrlPathSegment: "800.jpg?e=1&t=x" },
+		{ width: 100, fileIdentifyingUrlPathSegment: "100.jpg?e=1&t=x" },
+		{ width: 400, fileIdentifyingUrlPathSegment: "400.jpg?e=1&t=x" },
+	],
+});
+
+test("image: largest artifact up to 400px, else the smallest; follows urns, skips backgrounds", () => {
+	expect(image(IMG("a"), [])).toBe("https://media.example.test/a/400.jpg?e=1&t=x");
+	const big = {
+		rootUrl: "r/",
+		artifacts: [
+			{ width: 900, fileIdentifyingUrlPathSegment: "9" },
+			{ width: 600, fileIdentifyingUrlPathSegment: "6" },
+		],
+	};
+	expect(image(big, [])).toBe("r/6");
+	expect(image({ backgroundImage: IMG("bg") }, [])).toBeNull();
+	expect(image(null, [])).toBeNull();
+
+	// search page: the hit's image points at a profile in `included`
+	const raw = {
+		included: [
+			{
+				entityUrn: "urn:li:fsd_profile:ACoAAFake1",
+				backgroundPicture: { displayImageReference: { vectorImage: IMG("bg") } },
+				profilePicture: { displayImageReference: { vectorImage: IMG("ana") } },
+			},
+			{
+				title: { text: "Ana Exemplo" },
+				navigationUrl: "https://www.linkedin.com/in/ana-exemplo",
+				image: {
+					attributes: [{ detailData: { profilePicture: "urn:li:fsd_profile:ACoAAFake1" } }],
+				},
+			},
+			{
+				title: { text: "Fictícia SA" },
+				navigationUrl: "https://www.linkedin.com/company/ficticia/",
+				image: {
+					attributes: [{ detailData: { nonEntityCompanyLogo: { vectorImage: IMG("logo") } } }],
+				},
+			},
+		],
+	};
+	expect(normalizeSearch(raw, "people")[0]?.photo).toBe(
+		"https://media.example.test/ana/400.jpg?e=1&t=x",
+	);
+	expect(normalizeSearch(raw, "companies")[0]?.logo).toBe(
+		"https://media.example.test/logo/400.jpg?e=1&t=x",
+	);
+
+	// profile, dash schema and the older one (picture on the mini profile)
+	const dash = {
+		included: [
+			{
+				...PROFILE.included[1],
+				profilePicture: { displayImageReference: { vectorImage: IMG("p") } },
+			},
+		],
+	};
+	expect(normalizeProfile(dash, "ana-exemplo")?.photo).toBe(
+		"https://media.example.test/p/400.jpg?e=1&t=x",
+	);
+	const old = {
+		included: [
+			{
+				entityUrn: "urn:li:fs_profile:ACoAAFake2",
+				firstName: "Caio",
+				headline: "Engineer",
+				miniProfile: "urn:li:fs_miniProfile:ACoAAFake2",
+			},
+			{
+				entityUrn: "urn:li:fs_miniProfile:ACoAAFake2",
+				backgroundImage: { "com.linkedin.common.VectorImage": IMG("bg") },
+				picture: { "com.linkedin.common.VectorImage": IMG("old") },
+			},
+		],
+	};
+	expect(normalizeProfile(old, "caio")?.photo).toBe(
+		"https://media.example.test/old/400.jpg?e=1&t=x",
+	);
 });

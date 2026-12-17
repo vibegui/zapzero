@@ -153,7 +153,48 @@ export type SearchHit = {
 	id: string | null;
 	mutual: number | null;
 	mutualText: string | null;
+	/** people: profile photo URL (signed, expires) */
+	photo?: string | null;
+	/** companies: logo URL (signed, expires) */
+	logo?: string | null;
 };
+
+const BG = /background|cover/i;
+/** The first Voyager vectorImage {rootUrl, artifacts} under x, following urn references into `included` (but not
+ * into background/cover images), as a URL: the largest artifact up to 400px wide, else the smallest one above. */
+export function image(x: unknown, all: Obj[], seen = new Set<unknown>()): string | null {
+	if (typeof x === "string") {
+		const e = x.startsWith("urn:li:") ? all.find((i) => i.entityUrn === x) : undefined;
+		return e ? image(e, all, seen) : null;
+	}
+	if (!x || typeof x !== "object" || seen.has(x)) return null;
+	seen.add(x);
+	if (Array.isArray(x)) {
+		for (const y of x) {
+			const u = image(y, all, seen);
+			if (u) return u;
+		}
+		return null;
+	}
+	const o = x as Obj;
+	const root = str(o.rootUrl);
+	if (root && Array.isArray(o.artifacts)) {
+		const arts = o.artifacts
+			.filter((a): a is Obj => isObj(a) && typeof a.width === "number")
+			.sort((a, b) => (a.width as number) - (b.width as number));
+		const a = arts.filter((a) => (a.width as number) <= 400).at(-1) ?? arts[0];
+		const seg = a && str(a.fileIdentifyingUrlPathSegment);
+		return seg ? root + seg : null;
+	}
+	for (const [k, v] of Object.entries(o)) {
+		if (k === "entityUrn" || BG.test(k)) continue;
+		const u = image(v, all, seen);
+		if (u) return u;
+	}
+	return null;
+}
+const pic = (kind: Kind, url: string | null) =>
+	kind === "people" ? { photo: url } : { logo: url };
 
 const vanity = (url: string | null) => url?.match(/\/(?:in|company)\/([^/?#]+)/)?.[1] ?? null;
 const clean = (url: unknown) => str(url)?.split("?")[0] ?? null;
@@ -189,6 +230,7 @@ export function normalizeSearch(raw: unknown, kind: Kind, limit = 10): SearchHit
 				id: vanity(url),
 				mutual: mutualCount(mutualText),
 				mutualText,
+				...pic(kind, image(e.image, all)),
 			};
 		});
 	// typeahead: mini profiles / mini companies
@@ -205,6 +247,7 @@ export function normalizeSearch(raw: unknown, kind: Kind, limit = 10): SearchHit
 						id,
 						mutual: null,
 						mutualText: null,
+						photo: image(e.picture, all),
 					};
 				}
 				if (kind === "companies" && str(e.name) && str(e.universalName)) {
@@ -217,6 +260,7 @@ export function normalizeSearch(raw: unknown, kind: Kind, limit = 10): SearchHit
 						id,
 						mutual: null,
 						mutualText: null,
+						logo: image(e.logo, all),
 					};
 				}
 				return null;
@@ -249,6 +293,8 @@ export type Profile = {
 	industry: string | null;
 	url: string | null;
 	id: string | null;
+	/** profile photo URL (signed, expires) */
+	photo: string | null;
 	current: { title: string | null; company: string | null } | null;
 	experience: Role[];
 	education: School[];
@@ -330,6 +376,7 @@ export function normalizeProfile(raw: unknown, wanted: string): Profile | null {
 		industry: str(p.industryName),
 		url: id ? `https://www.linkedin.com/in/${id}/` : null,
 		id: id ?? mine,
+		photo: image([p.profilePicture, p.picture, p.miniProfile, p["*miniProfile"]], all),
 		current: now ? { title: now.title, company: now.company } : null,
 		experience,
 		education,

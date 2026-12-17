@@ -1126,7 +1126,7 @@ app.post("/api/items/refresh", (c) => {
 
 // ---- LinkedIn through the zapzero browser extension (linkedin.ts, extension/) ----------------------
 // Only on an explicit ask (panel click, MCP, CLI): no crawl. One job at a time, the gap, the daily cap and the
-// backoff are linkedin.ts's; answers are cached. The log has counts and status only, never profile data.
+// backoff are linkedin.ts's; answers are cached (keys carry a version: bump it when the normalized shape changes). The log has counts and status only, never profile data.
 
 const liQueue = new li.Queue();
 const ext = {
@@ -1184,7 +1184,7 @@ app.post("/api/linkedin/search", async (c) => {
 	const b = LiSearch.safeParse(await c.req.json().catch(() => null));
 	if (!b.success) return c.json({ error: "q: 2-100 characters; kind: people | companies" }, 400);
 	const { q, kind, limit } = b.data;
-	const r = await liRun(`search:${kind}:${q.toLowerCase()}`, li.searchPaths(q, kind), (d) =>
+	const r = await liRun(`v2:search:${kind}:${q.toLowerCase()}`, li.searchPaths(q, kind), (d) =>
 		li.normalizeSearch(d, kind, 10),
 	);
 	return liAnswer(c, "data" in r ? { ...r, data: (r.data as li.SearchHit[]).slice(0, limit) } : r);
@@ -1196,7 +1196,7 @@ app.post("/api/linkedin/profile", async (c) => {
 	if (!id) return c.json({ error: "id: a linkedin.com/in/… URL or the name after /in/" }, 400);
 	return liAnswer(
 		c,
-		await liRun(`profile:${id.toLowerCase()}`, li.profilePaths(id), (d) =>
+		await liRun(`v2:profile:${id.toLowerCase()}`, li.profilePaths(id), (d) =>
 			li.normalizeProfile(d, id),
 		),
 	);
