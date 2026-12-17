@@ -156,6 +156,7 @@ test("Skydive quit or its window closed ends the session now; behind another app
 	expect(skydiveNow(true, true, [])).toBe("gone"); // window closed, the app still in front
 	expect(skydiveNow(true, true, [0])).toBe("use");
 	expect(skydiveNow(true, false, [3])).toBe("use"); // its floating window
-	expect(skydiveNow(true, false, [])).toBe("away");
+	expect(skydiveNow(true, false, [])).toBe("gone"); // window closed, another app took the front
+	expect(skydiveNow(true, false, [0])).toBe("away"); // its window behind another app
 	expect(skydiveNow(true, true, null)).toBe("use"); // window list failed: front alone counts
 });

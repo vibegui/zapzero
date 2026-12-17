@@ -27,8 +27,9 @@ export type Quota = {
 
 /**
  * Pure: Skydive right now, from one look. "use" = a floating window of it on screen, or it is the front app with
- * a window on screen; "gone" = it quit, or it is front with no window left (its window was just closed);
- * "away" = running behind another app (the grace period applies). layers = its on-screen windows' layers,
+ * a window on screen; "gone" = it quit, or no window of it is on screen (closing its window hands the front to
+ * another app, so front alone can't tell); "away" = its window is still on screen behind another app (the grace
+ * period applies). A window on another Space isn't on screen: leaving for that Space ends the session. layers = its on-screen windows' layers,
  * null = unknown (the window list failed): then front alone counts, as before.
  */
 export function skydiveNow(
@@ -39,8 +40,8 @@ export function skydiveNow(
 	if (!running) return "gone";
 	if (layers == null) return front ? "use" : "away";
 	if (layers.some((l) => l > 0)) return "use";
-	if (front) return layers.includes(0) ? "use" : "gone";
-	return "away";
+	if (!layers.includes(0)) return "gone";
+	return front ? "use" : "away";
 }
 
 /** Pure: one poll. Starts a session when Skydive runs, adds time while the Mac is in use, ends it when Skydive quits. */
