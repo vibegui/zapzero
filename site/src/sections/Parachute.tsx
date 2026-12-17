@@ -54,7 +54,10 @@ export default function Parachute({
 		<main className="pc">
 			<div className="wrap">
 				<nav className="pc-top">
-					<span className="pc-brand">Parachute</span>
+					<span className="pc-brand">
+						<img src="/parachute.png" alt="" width="28" height="28" />
+						Parachute
+					</span>
 					{homeLabel && homeHref ? (
 						<a href={homeHref} className="pc-home">
 							{homeLabel}
