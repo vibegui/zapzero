@@ -7,7 +7,7 @@ export const LI_CFG = {
 	/** at least this long between two LinkedIn requests */
 	gapMs: Number(process.env.ZAP_LINKEDIN_GAP_MS ?? 3000),
 	/** LinkedIn requests per local day */
-	perDay: Number(process.env.ZAP_LINKEDIN_PER_DAY ?? 100),
+	perDay: Number(process.env.ZAP_LINKEDIN_PER_DAY ?? 300),
 	/** after a 429 / 999 / challenge, nothing goes to LinkedIn for this long */
 	backoffMs: Number(process.env.ZAP_LINKEDIN_BACKOFF_H ?? 6) * 3_600_000,
 	/** cached answers are reused this long */
@@ -307,7 +307,17 @@ export function normalizeProfile(raw: unknown, wanted: string): Profile | null {
 		}))
 		.sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""));
 	const id = str(p.publicIdentifier);
-	const now = experience.find((r) => r.end == null);
+	// several ongoing roles (a board seat, a donation): the main one is the one the headline names
+	const ongoing = experience.filter((r) => r.end == null);
+	const head = (str(p.headline) ?? "").toLowerCase();
+	const named = (c: string | null) => {
+		const w = (c ?? "")
+			.toLowerCase()
+			.replace(/\.(com|io|cx|ai)\b/g, "")
+			.trim();
+		return w.length > 1 && head.includes(w);
+	};
+	const now = ongoing.find((r) => named(r.company)) ?? ongoing[0];
 	return {
 		name: [str(p.firstName), str(p.lastName)].filter(Boolean).join(" "),
 		headline: str(p.headline),

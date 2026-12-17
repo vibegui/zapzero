@@ -262,3 +262,17 @@ test("normalizeProfile: the older profileView schema (timePeriod, locationName)"
 		experience: [{ start: "2022-05", end: null }],
 	});
 });
+
+test("normalizeProfile: with several ongoing roles, the current one is the one the headline names", () => {
+	const side = {
+		entityUrn: "urn:li:fsd_position:(ACoAAFake1,7)",
+		title: "Conselheira",
+		companyName: "Fundo Imaginário",
+		dateRange: { start: { year: 2024, month: 5 } },
+	};
+	const p = { ...PROFILE, included: [...PROFILE.included, side] };
+	expect(normalizeProfile(p, "ana-exemplo")?.current).toEqual({
+		title: "Head of Growth",
+		company: "Fictícia SA",
+	});
+});
