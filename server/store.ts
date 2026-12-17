@@ -842,3 +842,19 @@ export const snooze = (key: string, until: number, lastIn: number | null) =>
 		.query("insert or replace into snoozes values (?, ?, ?, ?)")
 		.run(key, until, lastIn, Date.now());
 export const unsnooze = (key: string) => db.query("delete from snoozes where key = ?").run(key);
+
+// ---- LinkedIn (linkedin.ts): answers already fetched, so a repeat never reaches LinkedIn ------------
+
+db.run("create table if not exists linkedin_cache (key text primary key, at integer, json text)");
+export const liCached = (key: string, ttlMs: number) => {
+	const r = db
+		.query<{ at: number; json: string }, [string]>(
+			"select at, json from linkedin_cache where key = ?",
+		)
+		.get(key);
+	return r && Date.now() - r.at < ttlMs ? (JSON.parse(r.json) as unknown) : null;
+};
+export const liCache = (key: string, v: unknown) =>
+	db
+		.query("insert or replace into linkedin_cache values (?, ?, ?)")
+		.run(key, Date.now(), JSON.stringify(v));

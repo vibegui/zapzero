@@ -1,6 +1,7 @@
 import type { Digest } from "../server/ai.ts";
 import type { Person } from "../server/emails.ts";
 import type { CategoryId, Item, RankedItem } from "../server/inbox.ts";
+import type { Profile, SearchHit } from "../server/linkedin.ts";
 import type { Quota } from "../server/parachute.ts";
 import type { Week, Who } from "../server/stats.ts";
 import type {
@@ -14,7 +15,31 @@ import type {
 import type { Message } from "../server/wa.ts";
 import { t } from "./i18n.ts";
 
-export type { CategoryId, DecisionKind, Item, Message, Person, RankedItem, Voice };
+export type {
+	CategoryId,
+	DecisionKind,
+	Item,
+	Message,
+	Person,
+	Profile,
+	RankedItem,
+	SearchHit,
+	Voice,
+};
+/** the browser extension that asks LinkedIn with the owner's session (server/linkedin.ts) */
+export type ExtStatus = {
+	connected: boolean;
+	paired: boolean;
+	lastSeen: number | null;
+	/** null = not known yet */
+	loggedIn: boolean | null;
+	version: string | null;
+	today: number;
+	perDay: number;
+	backoffUntil: number | null;
+	/** the repo's extension/ folder, for Load unpacked */
+	dir: string | null;
+};
 export type Inbox = {
 	lang: "pt" | "en";
 	snapshotAt: number | null;
@@ -230,6 +255,12 @@ export const api = {
 	setPrimary: (b: { phone: string; email: string }) => call<{ ok: true }>("emails/primary", b),
 	askEmail: (pk: number, text: string) =>
 		call<{ via: "whatsapp" | "clipboard" }>(`ask-email/${pk}`, { text }),
+	extStatus: () => call<ExtStatus>("linkedin/status"),
+	extPair: () => call<{ url: string }>("linkedin/pair", { open: true }),
+	extReveal: () => call<{ ok: true; dir: string }>("linkedin/reveal", {}),
+	liSearch: (q: string) =>
+		call<{ data: SearchHit[]; cached: boolean }>("linkedin/search", { q, kind: "people" }),
+	liProfile: (id: string) => call<{ data: Profile; cached: boolean }>("linkedin/profile", { id }),
 	setEmail: (b: { phone: string; email: string; status: "ok" | "nao" }) =>
 		call<{ ok: true }>("emails/set", b),
 };

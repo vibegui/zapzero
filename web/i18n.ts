@@ -466,4 +466,39 @@ const EN: Record<string, string> = {
 		"Chats from Urgent, This week and Older with a decision pending on you",
 	"Compromissos achados nas conversas, para marcar ou descartar":
 		"Meetings found in your chats, to book or dismiss",
+	// Extensão do navegador (web/extension.tsx)
+	"Extensão do navegador": "Browser extension",
+	"Traz o LinkedIn de quem está na conversa: cargo, empresa, experiência. A extensão faz no seu navegador, com o seu login, as mesmas chamadas que o site do LinkedIn faz, só quando você pede. O cookie fica no navegador; o zapzero recebe só o resultado.":
+		"Brings the LinkedIn of whoever is in the chat: role, company, experience. The extension makes, in your browser and with your login, the same calls LinkedIn's site makes, only when you ask. The cookie stays in the browser; zapzero gets only the result.",
+	Conectada: "Connected",
+	"Desconectada · vista há {t}": "Disconnected · last seen {t} ago",
+	"Não pareada": "Not paired",
+	Extensão: "Extension",
+	logado: "logged in",
+	"não logado: entre em linkedin.com no Comet": "not logged in: log in at linkedin.com in Comet",
+	Hoje: "Today",
+	"{n} de {max} chamadas": "{n} of {max} calls",
+	"LinkedIn pediu para parar: pausado até {t}": "LinkedIn asked to stop: paused until {t}",
+	"No Comet, abra": "In Comet, open",
+	"(ou": "(or",
+	") e ligue o Modo do desenvolvedor, no canto de cima.":
+		") and turn on Developer mode, at the top.",
+	"Clique em Carregar sem compactação (Load unpacked) e escolha a pasta":
+		"Click Load unpacked and pick the folder",
+	"Mostrar no Finder": "Show in Finder",
+	"Copiar caminho": "Copy path",
+	"Pareie: o botão abre uma página do zapzero no Comet e a extensão se conecta sozinha.":
+		"Pair: the button opens a zapzero page in Comet and the extension connects by itself.",
+	"Parear de novo": "Pair again",
+	Parear: "Pair",
+	"Esteja logado no LinkedIn no Comet. Pronto: em cada conversa aparece Buscar no LinkedIn.":
+		"Be logged in to LinkedIn in Comet. Done: every chat shows Search LinkedIn.",
+	"Para proteger a sua conta: só busca quando você ou o seu agente pede, no máximo 1 chamada a cada 3 s e {max} por dia, guarda as respostas por 7 dias e para por horas se o LinkedIn reclamar.":
+		"To protect your account: it searches only when you or your agent ask, at most 1 call every 3 s and {max} a day, keeps answers for 7 days and stops for hours if LinkedIn complains.",
+	"Buscar no LinkedIn": "Search LinkedIn",
+	"Ninguém com esse nome.": "Nobody by that name.",
+	"{n} conexões em comum": "{n} mutual connections",
+	atual: "present",
+	Experiência: "Experience",
+	Formação: "Education",
 };

@@ -25,6 +25,7 @@ import {
 	MessagesSquare,
 	Newspaper,
 	Plug,
+	Puzzle,
 	RefreshCw,
 	Scale,
 	SkipForward,
@@ -57,6 +58,7 @@ import {
 	type Item,
 	TOKEN,
 } from "./api.ts";
+import { LinkedInLookup } from "./extension.tsx";
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 import logo from "./logo.svg";
 import { MissedBlock } from "./missed.tsx";
@@ -507,6 +509,14 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					{(inbox?.voice.state === "suggested" || inbox?.learned) && (
 						<span className="size-2 rounded-full bg-accent" />
 					)}
+				</Link>
+				<Link
+					to="/extensao"
+					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
+					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+				>
+					<Puzzle className="size-4" />
+					<span className="flex-1 whitespace-nowrap">{t("Extensão do navegador")}</span>
 				</Link>
 				{/* below the navigation: suggestion cards never push it down */}
 				<Areas inbox={inbox} part="suggestions" />
@@ -1534,6 +1544,11 @@ function Review({
 						</Field>
 					)}
 
+					{!item.group && (
+						<Field title="LinkedIn">
+							<LinkedInLookup key={item.pk} name={item.name} />
+						</Field>
+					)}
 					<Field title="Tom" hint="inferência">
 						<span className={clsx(tone.weak && "text-faint")}>{tone.text}</span>
 					</Field>

@@ -2,7 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
@@ -41,6 +41,7 @@ import {
 	snoozePreset,
 	snoozeState,
 } from "./inbox.ts";
+import * as li from "./linkedin.ts";
 import { agentNotice, handleMcp, noticeText, SCREEN } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
 import * as skydive from "./skydive.ts";
@@ -1123,7 +1124,187 @@ app.post("/api/items/refresh", (c) => {
 	return c.json({ ok: true });
 });
 
+// ---- LinkedIn through the zapzero browser extension (linkedin.ts, extension/) ----------------------
+// Only on an explicit ask (panel click, MCP, CLI): no crawl. One job at a time, the gap, the daily cap and the
+// backoff are linkedin.ts's; answers are cached. The log has counts and status only, never profile data.
+
+const liQueue = new li.Queue();
+const ext = {
+	seenAt: 0,
+	polling: 0,
+	loggedIn: null as boolean | null,
+	version: null as string | null,
+};
+const extConnected = () => ext.polling > 0 || Date.now() - ext.seenAt < 30_000;
+const liLimit = (): li.Limit => JSON.parse(store.kvGet("linkedin_limit") ?? "null") ?? li.LIMIT0;
+const EXT_DIR = `${process.cwd()}/extension`;
+/** one-time pairing codes (code -> expires at), made by the panel's button */
+const pairCodes = new Map<string, number>();
+const same = (a: string, b: string) => {
+	const x = Buffer.from(a);
+	const y = Buffer.from(b);
+	return x.length === y.length && timingSafeEqual(x, y);
+};
+
+async function liRun(
+	key: string,
+	paths: string[],
+	parse: (data: unknown) => unknown,
+): Promise<{ data: unknown; cached: boolean } | { error: string }> {
+	const hit = store.liCached(key, li.LI_CFG.ttlMs);
+	if (hit) return { data: hit, cached: true };
+	if (!extConnected()) return { error: li.errorText("not_connected") };
+	if (ext.loggedIn === false) return { error: li.errorText("not_logged_in") };
+	const why = li.blocked(liLimit(), Date.now(), li.LI_CFG, paths.length * 2); // worst case: each path retried once from a tab
+	if (why) return { error: why };
+	const r = await liQueue.add(paths, li.LI_CFG.gapMs);
+	const limited = r.error === "rate_limited" || r.error === "challenge";
+	const l = li.record(liLimit(), Date.now(), r.requests, limited, li.LI_CFG);
+	store.kvSet("linkedin_limit", JSON.stringify(l));
+	console.log(
+		`linkedin: ${r.error ?? "ok"} (http ${r.status}, ${r.requests} req, today ${l.count}/${li.LI_CFG.perDay})`,
+	);
+	if (r.error === "not_logged_in") ext.loggedIn = false;
+	if (r.error) return { error: li.errorText(r.error) };
+	const data = parse(r.data);
+	if (data == null)
+		return { error: "LinkedIn answered, but zapzero could not read a profile in it" };
+	store.liCache(key, data);
+	return { data, cached: false };
+}
+const liAnswer = (c: Context, r: Awaited<ReturnType<typeof liRun>>) =>
+	"error" in r ? c.json(r, 502) : c.json(r);
+
+const LiSearch = z.object({
+	q: z.string().trim().min(2).max(100),
+	kind: z.enum(["people", "companies"]).default("people"),
+	limit: z.number().int().min(1).max(10).default(10),
+});
+app.post("/api/linkedin/search", async (c) => {
+	const b = LiSearch.safeParse(await c.req.json().catch(() => null));
+	if (!b.success) return c.json({ error: "q: 2-100 characters; kind: people | companies" }, 400);
+	const { q, kind, limit } = b.data;
+	const r = await liRun(`search:${kind}:${q.toLowerCase()}`, li.searchPaths(q, kind), (d) =>
+		li.normalizeSearch(d, kind, 10),
+	);
+	return liAnswer(c, "data" in r ? { ...r, data: (r.data as li.SearchHit[]).slice(0, limit) } : r);
+});
+
+app.post("/api/linkedin/profile", async (c) => {
+	const b = (await c.req.json().catch(() => null)) as { id?: string; url?: string } | null;
+	const id = li.profileId(String(b?.id ?? b?.url ?? ""));
+	if (!id) return c.json({ error: "id: a linkedin.com/in/… URL or the name after /in/" }, 400);
+	return liAnswer(
+		c,
+		await liRun(`profile:${id.toLowerCase()}`, li.profilePaths(id), (d) =>
+			li.normalizeProfile(d, id),
+		),
+	);
+});
+
+app.get("/api/linkedin/status", (c) => {
+	const l = liLimit();
+	const today = new Date().toLocaleDateString("sv");
+	return c.json({
+		connected: extConnected(),
+		paired: store.kvGet("ext_token") != null,
+		lastSeen: ext.seenAt || null,
+		loggedIn: ext.loggedIn,
+		version: ext.version,
+		today: l.day === today ? l.count : 0,
+		perDay: li.LI_CFG.perDay,
+		backoffUntil: l.backoffUntil > Date.now() ? l.backoffUntil : null,
+		dir: existsSync(`${EXT_DIR}/manifest.json`) ? EXT_DIR : null,
+	});
+});
+
+/** pairing: a one-time code in a page the extension's content script reads; open = open it in Comet */
+app.post("/api/linkedin/pair", async (c) => {
+	const b = (await c.req.json().catch(() => ({}))) as { open?: boolean };
+	const code = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+	pairCodes.set(code, Date.now() + 10 * 60_000);
+	const url = `http://127.0.0.1:${PORT}/ext/pair?code=${code}`;
+	const browser = process.env.ZAP_BROWSER ?? "Comet";
+	if (b.open)
+		await Bun.spawn(
+			existsSync(`/Applications/${browser}.app`) ? ["open", "-a", browser, url] : ["open", url],
+		).exited;
+	return c.json({ url });
+});
+
+/** shows the extension's folder in Finder, for Load unpacked */
+app.post("/api/linkedin/reveal", async (c) => {
+	if (!existsSync(`${EXT_DIR}/manifest.json`))
+		return c.json({ error: "extension/ not found" }, 404);
+	await Bun.spawn(["open", "-R", `${EXT_DIR}/manifest.json`]).exited;
+	return c.json({ ok: true, dir: EXT_DIR });
+});
+
 app.all("/api/*", (c) => c.json({ error: "route" }, 404));
+
+// ---- the extension's side: no CORS (its service worker has host permission), its own token ----------
+
+const PAIR_PAGE = (en: boolean) => `<!doctype html><meta charset="utf-8"><title>zapzero</title>
+<style>body{font:15px system-ui;margin:15vh auto;max-width:28rem;text-align:center;color:#222}</style>
+<h1>zapzero</h1><p id="status">${en ? "Pairing with the browser extension…" : "Pareando com a extensão do navegador…"}</p>
+<script>setTimeout(()=>{if(!document.body.dataset.zapExt)document.getElementById("status").textContent=${JSON.stringify(
+	en
+		? "Extension not found in this browser: install it (panel: Browser extension) and click Pair again."
+		: "Extensão não encontrada neste navegador: instale (painel: Extensão do navegador) e clique em Parear de novo.",
+)}},4000)</script>`;
+app.get("/ext/pair", (c) => c.html(PAIR_PAGE(store.kvGet("lang") === "en")));
+
+app.post("/ext/pair", async (c) => {
+	const { code } = ((await c.req.json().catch(() => ({}))) as { code?: string }) ?? {};
+	const exp = code ? pairCodes.get(code) : undefined;
+	if (!code || !exp || exp < Date.now()) return c.json({ error: "code" }, 401);
+	pairCodes.delete(code);
+	// a new pairing replaces the previous one
+	const token = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
+	store.kvSet("ext_token", token);
+	ext.seenAt = Date.now();
+	return c.json({ token });
+});
+
+app.use("/ext/*", async (c, next) => {
+	const want = store.kvGet("ext_token");
+	if (!want || !same(c.req.header("x-zap-ext") ?? "", want)) return c.json({ error: "token" }, 401);
+	await next();
+});
+
+/** long poll: a job, or 204 after ~20 s. Waits out the gap between LinkedIn requests before handing one out. */
+app.get("/ext/poll", async (c) => {
+	ext.seenAt = Date.now();
+	ext.loggedIn = c.req.query("li") === "1" ? true : c.req.query("li") === "0" ? false : null;
+	ext.version = c.req.query("v") ?? null;
+	ext.polling++;
+	try {
+		const until = Date.now() + 20_000;
+		while (Date.now() < until) {
+			const job = li.gapWait(liLimit(), Date.now(), li.LI_CFG) === 0 ? liQueue.take() : undefined;
+			if (job) return c.json(job);
+			await Bun.sleep(250);
+		}
+		return c.body(null, 204);
+	} finally {
+		ext.polling--;
+		ext.seenAt = Date.now();
+	}
+});
+
+const ExtResult = z.object({
+	id: z.string(),
+	status: z.number().int(),
+	requests: z.number().int().min(0).max(5),
+	data: z.unknown().optional(),
+	error: z.string().max(40).optional(),
+});
+app.post("/ext/result", async (c) => {
+	const b = ExtResult.safeParse(await c.req.json().catch(() => null));
+	if (!b.success) return c.json({ error: "body" }, 400);
+	const { id, ...r } = b.data;
+	return c.json({ ok: liQueue.finish(id, r) });
+});
 
 // Optional MCP endpoint for agents (deco Studio and others). Same token, as a Bearer header, x-zap-token or ?t=.
 app.all("/mcp", async (c) => {
