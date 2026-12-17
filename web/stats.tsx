@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Who } from "../server/stats.ts";
-import { api, type Stats } from "./api.ts";
-import { COLUMN } from "./app.tsx";
+import { ago, api, type Stats } from "./api.ts";
+import { COLUMN, useInbox, useOpenChat } from "./app.tsx";
 import { lang, locale, t, tf } from "./i18n.ts";
 import { type Insight, insights, type Perf, perf } from "./perf.ts";
+import { cellDate, level, type Waiting, waitGrid, waitingPeople } from "./waiting.ts";
 
 /** brand palette, validated for color blindness (styles.css --c1..--c3): contacts lime/forest, unknown caju, groups jacarandá */
 const SERIES: { who: Who; label: string; color: string }[] = [
@@ -188,6 +189,187 @@ export function PerfStrip({ wide }: { wide: boolean }) {
 	);
 }
 
+// ---- who is waiting, by the day of their last message ------------------------------------------
+
+const SRC_NAMES: Record<string, string> = { wa: "WhatsApp", deco: "deco.chat", gmail: "Gmail" };
+const CELL = "size-[9px] rounded-[2px]";
+/** caju: someone waits on the owner; 4 steps of the busiest day */
+const SHADE = ["bg-sunken", "bg-caju/30", "bg-caju/55", "bg-caju/80", "bg-caju"];
+const dayLabel = (d: Date) =>
+	d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+
+/**
+ * A year of squares like GitHub's contributions: each day, how many people whose last message (still unanswered)
+ * landed then. Same "waiting" as the lists: snoozed, archived, decided and ignored ones are not here.
+ */
+export function WaitingGrid({ className }: { className?: string }) {
+	const inbox = useInbox().data;
+	// same keys as the source screens: one cache, read from zapzero's own store (no upstream call)
+	const deco = useQuery({
+		queryKey: ["items", "deco"],
+		queryFn: () => api.items("deco"),
+		refetchInterval: 60_000,
+	});
+	const gmail = useQuery({
+		queryKey: ["items", "gmail"],
+		queryFn: () => api.items("gmail"),
+		refetchInterval: 60_000,
+	});
+	const openChat = useOpenChat();
+	const [src, setSrc] = useState("all");
+	const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
+	const [sel, setSel] = useState<number | null>(null);
+	const card = useRef<HTMLDivElement>(null);
+	// narrow: today (the right end) in sight, once, when the grid appears
+	const scroller = useCallback((el: HTMLDivElement | null) => {
+		if (el) el.scrollLeft = el.scrollWidth;
+	}, []);
+	if (!inbox) return null;
+	const all = waitingPeople(inbox.categories, {
+		deco: deco.data?.items ?? [],
+		gmail: gmail.data?.items ?? [],
+	});
+	const srcs = [...new Set(all.map((p) => p.src))];
+	const people = src === "all" ? all : all.filter((p) => p.src === src);
+	const g = waitGrid(people, Date.now());
+	const cols = Math.ceil(g.days.length / 7);
+	const open = (p: Waiting) =>
+		p.pk != null ? openChat(p.pk) : void api.openItem(p.key).catch(() => {});
+	const names = (ps: Waiting[]) =>
+		ps.length > 6
+			? `${ps
+					.slice(0, 6)
+					.map((p) => p.name)
+					.join(", ")} ${tf("+{n} outras", { n: ps.length - 6 })}`
+			: ps.map((p) => p.name).join(", ");
+	const picked = sel != null ? g.days[sel] : null;
+	return (
+		<div className={clsx("shrink-0", className)}>
+			<div
+				ref={card}
+				className="relative flex flex-col gap-1.5 rounded-2xl border border-line bg-panel px-4 py-2.5"
+			>
+				<div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-snug">
+					<span title={t("pelo dia da última mensagem que você não respondeu")}>
+						<span className="font-semibold text-ink">
+							{g.total === 0
+								? t("Ninguém esperando você")
+								: g.total === 1
+									? t("1 pessoa esperando")
+									: tf("{n} pessoas esperando", { n: g.total })}
+						</span>
+						{g.oldest != null && (
+							<span className="text-muted">
+								{" · "}
+								{tf("a mais antiga há {t}", { t: ago(g.oldest) })}
+							</span>
+						)}
+						{g.older.length > 0 && (
+							<span className="text-faint">
+								{" · "}
+								{tf("{n} antes deste ano", { n: g.older.length })}
+							</span>
+						)}
+					</span>
+					{srcs.length > 1 && (
+						<span className="ml-auto flex flex-wrap gap-1">
+							{["all", ...srcs].map((x) => (
+								<button
+									key={x}
+									type="button"
+									aria-pressed={src === x}
+									onClick={() => {
+										setSrc(x);
+										setSel(null);
+									}}
+									className={clsx(
+										"rounded-full px-2 py-0.5 text-[11px]",
+										src === x ? "bg-accent-soft text-ink" : "text-muted hover:bg-sunken",
+									)}
+								>
+									{x === "all" ? t("Todas") : SRC_NAMES[x]}
+								</button>
+							))}
+						</span>
+					)}
+				</div>
+				<div ref={scroller} className="max-w-full overflow-x-auto">
+					<div className="flex h-3 gap-[2px] text-[9px] leading-none text-faint">
+						{Array.from({ length: cols }, (_, c) => {
+							const d = cellDate(g.start, 7 * c);
+							// the column where a month starts, not the first (a partial month)
+							const label = c > 0 && d.getDate() <= 7;
+							return (
+								// biome-ignore lint/suspicious/noArrayIndexKey: one per week column
+								<span key={c} className="w-[9px] shrink-0 overflow-visible whitespace-nowrap">
+									{label && d.toLocaleDateString(locale(), { month: "short" }).replace(".", "")}
+								</span>
+							);
+						})}
+					</div>
+					{/* biome-ignore lint/a11y/noStaticElementInteractions: leaving the grid hides the tooltip; each day is a button */}
+					<div
+						className="mt-0.5 grid w-max grid-flow-col grid-rows-7 gap-[2px]"
+						onMouseLeave={() => setHover(null)}
+					>
+						{g.days.map((ps, i) => (
+							<button
+								// biome-ignore lint/suspicious/noArrayIndexKey: one per day
+								key={i}
+								type="button"
+								aria-label={`${dayLabel(cellDate(g.start, i))}: ${tf("{n} esperando", { n: ps.length })}`}
+								aria-pressed={sel === i}
+								onMouseEnter={(e) => {
+									const r = e.currentTarget.getBoundingClientRect();
+									const b = card.current!.getBoundingClientRect();
+									setHover({ i, x: r.left - b.left + r.width / 2, y: r.top - b.top });
+								}}
+								onClick={() => setSel(sel === i || !ps.length ? null : i)}
+								className={clsx(
+									CELL,
+									SHADE[level(ps.length, g.max)],
+									sel === i && "ring-2 ring-ink",
+									ps.length > 0 && "cursor-pointer",
+								)}
+							/>
+						))}
+					</div>
+				</div>
+				{hover && (
+					<div
+						className="pointer-events-none absolute z-20 max-w-72 -translate-x-1/2 -translate-y-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] shadow-lg"
+						style={{ left: Math.max(150, hover.x), top: hover.y - 6 }}
+					>
+						<div className="font-semibold">
+							{dayLabel(cellDate(g.start, hover.i))} ·{" "}
+							{tf("{n} esperando", { n: g.days[hover.i]!.length })}
+						</div>
+						{g.days[hover.i]!.length > 0 && (
+							<div className="text-muted">{names(g.days[hover.i]!)}</div>
+						)}
+					</div>
+				)}
+				{picked && (
+					<div className="flex w-full flex-wrap items-center gap-1.5 border-t border-line pt-2 text-[12px]">
+						<span className="text-faint">{dayLabel(cellDate(g.start, sel!))}:</span>
+						{picked.map((p) => (
+							<button
+								key={p.key}
+								type="button"
+								onClick={() => open(p)}
+								className="rounded-full border border-line px-2 py-0.5 hover:bg-sunken"
+							>
+								{p.name}
+								<span className="ml-1 text-faint">{SRC_NAMES[p.src]}</span>
+							</button>
+						))}
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}
+
 // ---- the screen --------------------------------------------------------------------------------
 
 export function StatsScreen() {
@@ -229,6 +411,7 @@ function Body({ s }: { s: Stats }) {
 				)}
 			</p>
 
+			<WaitingGrid className="mb-5" />
 			<div className="perf-card @container rounded-[28px] p-5 @2xl:p-8">
 				<div className="grid grid-cols-1 gap-6 @md:grid-cols-2 @4xl:grid-cols-4">
 					{kpis(p).map((k) => (

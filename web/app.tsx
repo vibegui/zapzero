@@ -62,7 +62,7 @@ import logo from "./logo.svg";
 import { MissedBlock } from "./missed.tsx";
 import parachute from "./parachute.png";
 import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
-import { PerfStrip, usePerfHeadline } from "./stats.tsx";
+import { PerfStrip, usePerfHeadline, WaitingGrid } from "./stats.tsx";
 
 const ICONS: Record<CategoryId, typeof Flame> = {
 	urgente: Flame,
@@ -213,6 +213,12 @@ export function Shell() {
 				<MissedBlock wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />
 				{/* reply performance, always in sight; Desempenho itself shows it bigger */}
 				{path !== "/desempenho" && <PerfStrip wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />}
+				{/* who is waiting, by the day they last wrote: right under the strip, same width */}
+				{path !== "/desempenho" && (
+					<WaitingGrid
+						className={clsx("pt-2", /^\/(c|a|s)\/|^\/decisoes/.test(path) ? "px-5" : COLUMN)}
+					/>
+				)}
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />

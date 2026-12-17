@@ -126,6 +126,17 @@ const EN: Record<string, string> = {
 	Pendências: "Pending",
 	"Resumo dos grupos": "Group digest",
 	Desempenho: "Performance",
+	// who is waiting, by day (web/stats.tsx WaitingGrid)
+	"Ninguém esperando você": "Nobody waiting on you",
+	"1 pessoa esperando": "1 person waiting",
+	"{n} pessoas esperando": "{n} people waiting",
+	"a mais antiga há {t}": "the oldest for {t}",
+	"{n} antes deste ano": "{n} from before this year",
+	"pelo dia da última mensagem que você não respondeu":
+		"by the day of the last message you didn't answer",
+	"{n} esperando": "{n} waiting",
+	"+{n} outras": "+{n} more",
+	Todas: "All",
 	Feitas: "Done",
 	"Seu perfil": "Your profile",
 	"atualizando…": "refreshing…",
