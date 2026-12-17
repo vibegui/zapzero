@@ -7,7 +7,15 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
-import { archiveConfirmed, archivedAt, archiveWhenSent, inWhatsApp, showsChat } from "./archive.ts";
+import {
+	archiveConfirmed,
+	archivedAt,
+	archivedLast,
+	archiveWhenSent,
+	inWhatsApp,
+	showsChat,
+	trace,
+} from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -255,6 +263,7 @@ app.post("/api/open/:pk", (c) => {
 	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
 	if (!chat) return c.json({ error: "chat" }, 404);
 	const bg = !!c.req.query("bg");
+	trace(`open pk ${chat.pk}: request bg=${bg} phone=${!!chat.phone}`);
 	// same queue as archiving: the next chat opens only after the archive click on the previous one is done
 	void inWhatsApp(async () => {
 		// the next chat after an archive: WhatsApp is still moving the archived one away; a link opened now
@@ -262,21 +271,38 @@ app.post("/api/open/:pk", (c) => {
 		await Bun.sleep(Math.max(0, archivedAt() + SETTLE_MS - Date.now()));
 		const front = bg ? await frontApp() : null;
 		const url = openUrl(chat);
+		trace(`open pk ${chat.pk}: start, front ${front}`);
 		let opens = 0;
 		const show = async () => {
 			opens++;
 			await Bun.spawn(url ? ["open", url] : ["open", "-a", "WhatsApp"]).exited;
 			const t0 = Date.now();
-			await placeLeft(); // the left half of zapzero's screen, once
+			trace(`open pk ${chat.pk}: link opened (${opens})`);
+			const placed = await placeLeft(); // the left half of zapzero's screen, once
+			trace(`open pk ${chat.pk}: placeLeft ${placed}`);
 			if (!front || front === "net.whatsapp.WhatsApp") return;
 			await Bun.sleep(Math.max(0, BACK_MS - (Date.now() - t0)));
 			await Bun.spawn(["open", "-b", front]).exited;
+			trace(`open pk ${chat.pk}: focus back to ${front}`);
 		};
 		// no link (groups, @lid): only the app opens, there is no chat to check
 		if (!url) return show();
-		const ok = await openChecked(show, () => showsChat(chat));
+		const ok = await openChecked(show, async () => {
+			const shows = await showsChat(chat);
+			trace(`open pk ${chat.pk}: check shows=${shows}`);
+			return shows;
+		});
 		if (opens > 1 || !ok)
 			console.log(`open pk ${chat.pk}: ${opens} opens, ${ok ? "shows it" : "shows another chat"}`);
+		// read-only, outside the queue: does WhatsApp jump back later, and to the archived chat?
+		const old = archivedLast();
+		void (async () => {
+			for (const ms of [1500, 4000]) {
+				await Bun.sleep(ms);
+				const [now, back] = await Promise.all([showsChat(chat), old ? showsChat(old) : false]);
+				trace(`open pk ${chat.pk}: +${ms}ms shows=${now} shows archived pk ${old?.pk}=${back}`);
+			}
+		})().catch(() => {});
 	}).catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
@@ -284,7 +310,9 @@ app.post("/api/open/:pk", (c) => {
 // the panel got the focus back: is WhatsApp still on its chat? Read-only; false sends the panel to its list.
 app.get("/api/showing/:pk", async (c) => {
 	const chat = wa.chats().find((x) => x.pk === Number(c.req.param("pk")));
-	return c.json({ shows: !!chat && (await showsChat(chat)) });
+	const shows = !!chat && (await showsChat(chat));
+	trace(`showing pk ${c.req.param("pk")}: ${shows}`);
+	return c.json({ shows });
 });
 
 // "vamos fazer zapzero": an agent points the open panel at a chat; the panel polls /api/goto, switches to
@@ -386,6 +414,7 @@ app.post("/api/decide", async (c) => {
 	if (!p.success) return c.json({ error: "invalid" }, 400);
 	const { pk, kind, text } = p.data;
 	const lastPk = kind === "ignore" ? 0 : p.data.lastPk;
+	trace(`decide pk ${pk}: ${kind}`);
 	const chat = wa.chats().find((x) => x.pk === pk);
 	if (!chat) return c.json({ error: "chat" }, 404);
 	let via: "whatsapp" | "clipboard" | null = null;

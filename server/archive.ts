@@ -72,8 +72,16 @@ export function inWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 let lastArchive = 0;
+let lastArchived: Pick<Chat, "pk" | "name" | "phone"> | null = null;
 /** when the last archive was confirmed: the next open waits for WhatsApp to settle after it */
 export const archivedAt = () => lastArchive;
+/** the chat archived last: the open after it checks WhatsApp didn't jump back to it */
+export const archivedLast = () => lastArchived;
+
+// shortcut: temporary timestamped trace of archive -> open next (WhatsApp jumps back, Dec 17 2026), pks only;
+// remove once the log shows the order
+export const trace = (s: string) =>
+	console.log(`${new Date().toISOString().slice(11, 23)} trace ${s}`);
 
 /** Archive, then trust only WhatsApp's own database: done when its row for the chat says archived. */
 export async function archiveConfirmed(
@@ -83,8 +91,10 @@ export async function archiveConfirmed(
 	let clicked = 0;
 	const r = await confirmArchive(
 		async () => {
+			trace(`archive pk ${chat.pk}: start`);
 			const said = await archiveInWhatsApp(chat);
 			clicked = Date.now();
+			trace(`archive pk ${chat.pk}: click said ${said.slice(0, 40)}`);
 			return said;
 		},
 		() => wa.isArchived(chat.pk),
@@ -93,8 +103,10 @@ export async function archiveConfirmed(
 	console.log(
 		`archive pk ${chat.pk}: ${r.ok ? "confirmed" : "not confirmed"} in ${ms(Date.now())} (click ${ms(clicked || t0)})`,
 	);
+	trace(`archive pk ${chat.pk}: ${r.ok ? "confirmed" : "not confirmed"}`);
 	if (r.ok) {
 		lastArchive = Date.now();
+		lastArchived = chat;
 		void wa.snapshot().catch(() => {}); // the list catches up in the background
 	}
 	return r;
@@ -141,13 +153,14 @@ export function archiveWhenSent(pk: number, lastPk: number) {
 }
 
 /** "ARCHIVED", "SKIP <why>" or "ERR <why>". Serialized: one chat in WhatsApp at a time. */
-export function archiveInWhatsApp(chat: Pick<Chat, "name" | "phone">): Promise<string> {
+export function archiveInWhatsApp(chat: Pick<Chat, "pk" | "name" | "phone">): Promise<string> {
 	return inWhatsApp(async () => {
 		// groups and @lid contacts have no link that opens them without typing in the search
 		if (!chat.phone) return "SKIP sem número: arquive no WhatsApp";
 		// in front: a link opened in the background doesn't switch WhatsApp's chat
 		await Bun.spawn(["open", openUrl(chat)!]).exited;
-		void placeLeft();
+		trace(`archive pk ${chat.pk}: link opened`);
+		void placeLeft().then((r) => trace(`archive pk ${chat.pk}: placeLeft ${r}`));
 		// async: the server keeps answering while WhatsApp opens the chat (spawnSync froze the panel)
 		const r = Bun.spawn(["osascript", "-l", "JavaScript", "-e", JXA, chat.name, chat.phone], {
 			stdout: "pipe",
