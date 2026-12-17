@@ -52,3 +52,21 @@ export function menuShows(items: string[], chat: { name: string; phone: string |
 		return who === chat.name || (digits(who).length > 7 && digits(who) === chat.phone);
 	});
 }
+
+/**
+ * Opens a chat and checks it stuck. Right after an archive, WhatsApp switched to the next chat and jumped back
+ * to the archived one (Dec 17 2026). open: the whatsapp:// link; shows: a read of WhatsApp's Chat menu
+ * (showsChat). Re-opens when it shows another chat, at most `tries` opens in all. true = it shows the chat.
+ */
+export async function openChecked(
+	open: () => Promise<unknown>,
+	shows: () => Promise<boolean>,
+	{ tries = 2, wait = 800, sleep = (ms: number) => Bun.sleep(ms) } = {},
+): Promise<boolean> {
+	for (let i = 0; i < tries; i++) {
+		await open();
+		await sleep(wait);
+		if (await shows()) return true;
+	}
+	return false;
+}

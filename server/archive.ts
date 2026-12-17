@@ -71,6 +71,10 @@ export function inWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
 	return job;
 }
 
+let lastArchive = 0;
+/** when the last archive was confirmed: the next open waits for WhatsApp to settle after it */
+export const archivedAt = () => lastArchive;
+
 /** Archive, then trust only WhatsApp's own database: done when its row for the chat says archived. */
 export async function archiveConfirmed(
 	chat: Pick<Chat, "pk" | "name" | "phone">,
@@ -89,7 +93,10 @@ export async function archiveConfirmed(
 	console.log(
 		`archive pk ${chat.pk}: ${r.ok ? "confirmed" : "not confirmed"} in ${ms(Date.now())} (click ${ms(clicked || t0)})`,
 	);
-	if (r.ok) void wa.snapshot().catch(() => {}); // the list catches up in the background
+	if (r.ok) {
+		lastArchive = Date.now();
+		void wa.snapshot().catch(() => {}); // the list catches up in the background
+	}
 	return r;
 }
 

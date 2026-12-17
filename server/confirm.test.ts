@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { confirmArchive, menuShows } from "./confirm.ts";
+import { confirmArchive, menuShows, openChecked } from "./confirm.ts";
 
 const fast = { tries: 3, wait: 1, sleep: async () => {} };
 const reads = (...r: boolean[]) => {
@@ -70,4 +70,17 @@ test("WhatsApp shows the chat only when its Chat menu names exactly it", () => {
 	expect(menuShows(menu("Exit group"), ana)).toBe(false);
 	expect(menuShows([""], ana)).toBe(false);
 	expect(menuShows(menu("Block Bruno"), { name: "Bruno", phone: null })).toBe(true);
+});
+
+test("an open that WhatsApp reverts is opened once more, never more than `tries`", async () => {
+	let opens = 0;
+	const open = async () => void opens++;
+	expect(await openChecked(open, reads(true), fast)).toBe(true);
+	expect(opens).toBe(1);
+	opens = 0;
+	expect(await openChecked(open, reads(false, true), fast)).toBe(true);
+	expect(opens).toBe(2);
+	opens = 0;
+	expect(await openChecked(open, reads(false), { ...fast, tries: 2 })).toBe(false);
+	expect(opens).toBe(2);
 });

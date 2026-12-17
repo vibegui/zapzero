@@ -7,7 +7,7 @@ import { serveStatic } from "hono/bun";
 import { z } from "zod";
 import { hasTime } from "../web/slots.ts";
 import * as ai from "./ai.ts";
-import { archiveConfirmed, archiveWhenSent, inWhatsApp, showsChat } from "./archive.ts";
+import { archiveConfirmed, archivedAt, archiveWhenSent, inWhatsApp, showsChat } from "./archive.ts";
 import {
 	addGuest,
 	bookProposal,
@@ -16,6 +16,7 @@ import {
 	createEvent,
 	scheduleWithGuest,
 } from "./calendar.ts";
+import { openChecked } from "./confirm.ts";
 import { emailsFor } from "./contacts.ts";
 import * as emails from "./emails.ts";
 import { DATA, PORT, REFRESH_MIN, TOKEN } from "./env.ts";
@@ -241,7 +242,9 @@ app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30
 // the old chat until opened twice), so it always opens in front. ?bg=1 (copilot): then the app that was in
 // front (the panel) gets it back, so J/K never type in WhatsApp. One at a time (with archiving), so J J J can't interleave.
 // ponytail: fixed wait for WhatsApp to switch; raise BACK_MS if the chat still lags behind.
+// shortcut: SETTLE_MS is a fixed wait after a confirmed archive; raise it if the log shows "2 opens" often.
 const BACK_MS = 1000;
+const SETTLE_MS = 1000;
 const frontApp = async () => {
 	const p = Bun.spawn(["sh", "-c", 'lsappinfo info -only bundleid "$(lsappinfo front)"'], {
 		stdout: "pipe",
@@ -254,14 +257,26 @@ app.post("/api/open/:pk", (c) => {
 	const bg = !!c.req.query("bg");
 	// same queue as archiving: the next chat opens only after the archive click on the previous one is done
 	void inWhatsApp(async () => {
+		// the next chat after an archive: WhatsApp is still moving the archived one away; a link opened now
+		// switched and then jumped back to the archived chat (Dec 17 2026)
+		await Bun.sleep(Math.max(0, archivedAt() + SETTLE_MS - Date.now()));
 		const front = bg ? await frontApp() : null;
 		const url = openUrl(chat);
-		await Bun.spawn(url ? ["open", url] : ["open", "-a", "WhatsApp"]).exited;
-		const t0 = Date.now();
-		await placeLeft(); // the left half of zapzero's screen, once
-		if (!front || front === "net.whatsapp.WhatsApp") return;
-		await Bun.sleep(Math.max(0, BACK_MS - (Date.now() - t0)));
-		await Bun.spawn(["open", "-b", front]).exited;
+		let opens = 0;
+		const show = async () => {
+			opens++;
+			await Bun.spawn(url ? ["open", url] : ["open", "-a", "WhatsApp"]).exited;
+			const t0 = Date.now();
+			await placeLeft(); // the left half of zapzero's screen, once
+			if (!front || front === "net.whatsapp.WhatsApp") return;
+			await Bun.sleep(Math.max(0, BACK_MS - (Date.now() - t0)));
+			await Bun.spawn(["open", "-b", front]).exited;
+		};
+		// no link (groups, @lid): only the app opens, there is no chat to check
+		if (!url) return show();
+		const ok = await openChecked(show, () => showsChat(chat));
+		if (opens > 1 || !ok)
+			console.log(`open pk ${chat.pk}: ${opens} opens, ${ok ? "shows it" : "shows another chat"}`);
 	}).catch(() => {});
 	return c.json({ via: chat.phone ? "chat" : "app" });
 });
