@@ -6,6 +6,7 @@ import {
 	parseQuota,
 	runsOutAt,
 	sessionPace,
+	skydiveNow,
 	suggestMode,
 	summary,
 	tick,
@@ -148,4 +149,13 @@ test("session pace: % of the limit since the start, and when it runs out at that
 	});
 	// the % went down (the window reset mid-session): nothing spent, no projection
 	expect(sessionPace(90, 2, 20 * min, now, null)?.spent).toBe(0);
+});
+
+test("Skydive quit or its window closed ends the session now; behind another app it is only away", () => {
+	expect(skydiveNow(false, false, [])).toBe("gone");
+	expect(skydiveNow(true, true, [])).toBe("gone"); // window closed, the app still in front
+	expect(skydiveNow(true, true, [0])).toBe("use");
+	expect(skydiveNow(true, false, [3])).toBe("use"); // its floating window
+	expect(skydiveNow(true, false, [])).toBe("away");
+	expect(skydiveNow(true, true, null)).toBe("use"); // window list failed: front alone counts
 });

@@ -2,7 +2,15 @@
 // the front app and floating windows (no permission), the Mac's idle time (ioreg) and `codex app-server`'s rate limits.
 
 import * as focus from "./focus.ts";
-import { parseQuota, type Quota, runsOutAt, type Session, summary, tick } from "./parachute.ts";
+import {
+	parseQuota,
+	type Quota,
+	runsOutAt,
+	type Session,
+	skydiveNow,
+	summary,
+	tick,
+} from "./parachute.ts";
 import * as store from "./store.ts";
 
 export type { Quota, Session };
@@ -25,19 +33,25 @@ let lastFront = 0;
 
 /** Skydive's process name, as the window list shows it. Config, for tests. */
 const OWNER = process.env.ZAP_SKYDIVE_PROC ?? "Skydive";
-/** a floating window of Skydive's on screen (what its shortcut opens). Window list owners and layers only: no permission, no titles. */
-const FLOATING = `ObjC.import("CoreGraphics");const a=ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly,0));let f=false;for(let i=0;i<a.count;i++){const w=a.objectAtIndex(i);if(ObjC.unwrap(w.objectForKey("kCGWindowOwnerName"))===${JSON.stringify(OWNER)}&&ObjC.unwrap(w.objectForKey("kCGWindowLayer"))>0)f=true}f`;
+/** the layers of Skydive's on-screen windows (0 = normal, >0 = floating: what its shortcut opens). Window list owners and layers only: no permission, no titles. */
+const LAYERS = `ObjC.import("CoreGraphics");const a=ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly,0));const r=[];for(let i=0;i<a.count;i++){const w=a.objectAtIndex(i);if(ObjC.unwrap(w.objectForKey("kCGWindowOwnerName"))===${JSON.stringify(OWNER)})r.push(ObjC.unwrap(w.objectForKey("kCGWindowLayer")))}JSON.stringify(r)`;
 
 /**
- * Skydive in use: its window in front (lsappinfo: no permission) or a floating window of it on screen (its
- * shortcut), now or less than FRONT_GRACE_MS ago. Running in the background doesn't count.
+ * Skydive in use (skydiveNow): its window in front (lsappinfo: no permission) or a floating window of it on
+ * screen, now or less than FRONT_GRACE_MS ago. Running in the background doesn't count. Quitting it, or closing
+ * its window while it is still the front app (macOS keeps a windowless app in front), ends the session now.
  */
 export async function inUse(now = Date.now()) {
+	const running = (await out(["lsappinfo", "find", `bundleid=${BUNDLE}`])).text.trim() !== "";
 	const front = (await out(["lsappinfo", "front"])).text.trim();
 	const info = front ? (await out(["lsappinfo", "info", "-only", "bundleid", front])).text : "";
-	const floating =
-		(await out(["osascript", "-l", "JavaScript", "-e", FLOATING])).text.trim() === "true";
-	if (info.includes(`"${BUNDLE}"`) || floating) lastFront = now;
+	let layers: number[] | null = null;
+	try {
+		layers = JSON.parse((await out(["osascript", "-l", "JavaScript", "-e", LAYERS])).text);
+	} catch {}
+	const s = skydiveNow(running, info.includes(`"${BUNDLE}"`), layers);
+	if (s === "use") lastFront = now;
+	if (s === "gone") lastFront = 0;
 	return lastFront > 0 && now - lastFront < FRONT_GRACE_MS;
 }
 
