@@ -226,6 +226,21 @@ export function WaitingGrid({
 	useEffect(() => setSrc(source), [source]);
 	const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
 	const [sel, setSel] = useState<number | null>(null);
+	// an accordion: the owner can fold it to its one header line; remembered across reloads
+	const [shut, setShut] = useState(() => {
+		try {
+			return localStorage.getItem("zap:waiting-shut") === "1";
+		} catch {
+			return false; // sandboxed iframe: no storage
+		}
+	});
+	const fold = () =>
+		setShut((v) => {
+			try {
+				localStorage.setItem("zap:waiting-shut", v ? "0" : "1");
+			} catch {}
+			return !v;
+		});
 	// the chat open in the list: its pk in the URL (WhatsApp), or the key SourceList publishes (deco, Gmail)
 	const pk = useRouterState({ select: (st) => (st.location.search as { pk?: number }).pk });
 	const srcCur = useQuery<string | null>({
@@ -275,10 +290,23 @@ export function WaitingGrid({
 		<div className={clsx("shrink-0", className)}>
 			<div
 				ref={card}
-				className="relative flex flex-col gap-1.5 rounded-2xl border border-line bg-panel px-4 py-2.5"
+				data-shut={shut || undefined}
+				className="relative flex flex-col gap-1.5 rounded-2xl border border-line bg-panel px-4 py-2.5 data-[shut]:[&>*:not(:first-child)]:hidden"
 			>
 				<div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-snug">
-					<span title={t("pelo dia da última mensagem que você não respondeu")}>
+					<button
+						type="button"
+						onClick={fold}
+						aria-expanded={!shut}
+						title={t("pelo dia da última mensagem que você não respondeu")}
+						className="flex items-baseline gap-1.5 text-left"
+					>
+						<ChevronRight
+							className={clsx(
+								"size-3.5 shrink-0 self-center text-faint transition-transform",
+								!shut && "rotate-90",
+							)}
+						/>
 						<span className="font-semibold text-ink">
 							{g.total === 0
 								? t("Ninguém esperando você")
@@ -298,8 +326,8 @@ export function WaitingGrid({
 								{tf("{n} antes deste ano", { n: g.older.length })}
 							</span>
 						)}
-					</span>
-					{srcs.length > 1 && (
+					</button>
+					{srcs.length > 1 && !shut && (
 						<span className="ml-auto flex flex-wrap gap-1">
 							{["all", ...srcs].map((x) => (
 								<button
