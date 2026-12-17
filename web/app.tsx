@@ -98,14 +98,14 @@ export const useInbox = () =>
 	useQuery({ queryKey: ["inbox"], queryFn: api.inbox, refetchInterval: 30_000, enabled: !!TOKEN });
 
 /** The owner's click or O on an item outside the lists (the "sem evento" block): the chat in WhatsApp,
- * the panel back in front, and the chat picked in its list's review pane when it is in one. */
+ * WhatsApp in front, and the chat picked in its list's review pane when it is in one. */
 export function useOpenChat() {
 	const navigate = useNavigate();
 	const inbox = useInbox();
 	return (pk: number) => {
 		const cat = inbox.data?.categories.find((c) => c.items.some((i) => i.pk === pk))?.id;
 		if (cat) navigate({ to: "/c/$cat", params: { cat }, search: { pk } });
-		open(pk, true);
+		open(pk);
 	};
 }
 
@@ -713,7 +713,7 @@ function Search({ inbox }: { inbox?: Inbox }) {
 							type="button"
 							onClick={() => {
 								navigate({ to: "/c/$cat", params: { cat: i.category }, search: { pk: i.pk } });
-								open(i.pk, true);
+								open(i.pk);
 								setQ("");
 							}}
 							className="flex w-full items-baseline gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-panel"
@@ -1218,7 +1218,8 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 									type="button"
 									onClick={() => {
 										select(i.pk);
-										open(i.pk, true);
+										// the owner's click: WhatsApp comes to the front (he clicks back into the panel)
+										open(i.pk);
 									}}
 									className={clsx(
 										"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
