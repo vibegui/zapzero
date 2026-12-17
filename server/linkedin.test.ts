@@ -301,6 +301,30 @@ test("image: largest artifact up to 400px, else the smallest; follows urns, skip
 	};
 	expect(image(big, [])).toBe("r/6");
 	expect(image({ backgroundImage: IMG("bg") }, [])).toBeNull();
+	// the private original comes first in the real answer; the display one is the public URL
+	expect(
+		image(
+			{
+				originalImageReference: { vectorImage: IMG("prv") },
+				displayImageReference: { vectorImage: IMG("pub") },
+			},
+			[],
+		),
+	).toBe("https://media.example.test/pub/400.jpg?e=1&t=x");
+	// search: empty rootUrl, absolute segment
+	expect(
+		image(
+			{
+				vectorImage: {
+					rootUrl: "",
+					artifacts: [
+						{ width: 100, fileIdentifyingUrlPathSegment: "https://media.example.test/s/100.jpg" },
+					],
+				},
+			},
+			[],
+		),
+	).toBe("https://media.example.test/s/100.jpg");
 	expect(image(null, [])).toBeNull();
 
 	// search page: the hit's image points at a profile in `included`

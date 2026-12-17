@@ -159,9 +159,10 @@ export type SearchHit = {
 	logo?: string | null;
 };
 
-const BG = /background|cover/i;
+// originalImageReference is the private upload (www.linkedin.com/dms/prv, 401 without the cookie): skip it too
+const BG = /background|cover|original/i;
 /** The first Voyager vectorImage {rootUrl, artifacts} under x, following urn references into `included` (but not
- * into background/cover images), as a URL: the largest artifact up to 400px wide, else the smallest one above. */
+ * into background/cover/original images), as a URL: the largest artifact up to 400px wide, else the smallest one above. */
 export function image(x: unknown, all: Obj[], seen = new Set<unknown>()): string | null {
 	if (typeof x === "string") {
 		const e = x.startsWith("urn:li:") ? all.find((i) => i.entityUrn === x) : undefined;
@@ -177,8 +178,9 @@ export function image(x: unknown, all: Obj[], seen = new Set<unknown>()): string
 		return null;
 	}
 	const o = x as Obj;
-	const root = str(o.rootUrl);
-	if (root && Array.isArray(o.artifacts)) {
+	// search answers rootUrl "" with absolute segments
+	const root = typeof o.rootUrl === "string" ? o.rootUrl : null;
+	if (root != null && Array.isArray(o.artifacts)) {
 		const arts = o.artifacts
 			.filter((a): a is Obj => isObj(a) && typeof a.width === "number")
 			.sort((a, b) => (a.width as number) - (b.width as number));
