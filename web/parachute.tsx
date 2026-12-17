@@ -2,9 +2,11 @@
 // then how much of the week is left. Forest and lime; caju only when something is off.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { MODE_LABEL, type Mode } from "../server/parachute.ts";
+import { MODE_LABEL, type Mode, sessionPace } from "../server/parachute.ts";
 import { api, type Parachute } from "./api.ts";
 import { COLUMN } from "./app.tsx";
+import { lang, locale, setLang, t, tf } from "./i18n.ts";
+import mark from "./parachute.png";
 
 export const clock = (ms: number) => {
 	const s = Math.floor(ms / 1000);
@@ -14,8 +16,23 @@ export const clock = (ms: number) => {
 	return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 };
 
+/** "sex" / "Fri", no dot: the HUD's lines are one line each */
+const wd = (d: Date) => d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "");
+/** "sex 18/12" / "Fri 12/18" */
 const day = (ms: number) =>
-	new Date(ms).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
+	`${wd(new Date(ms))} ${new Date(ms).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" })}`;
+
+/** "18h40" / "6:40 PM", with the weekday when it isn't today */
+const hour = (ms: number) => {
+	const d = new Date(ms);
+	const h =
+		lang() === "en"
+			? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+			: `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
+	return d.toDateString() === new Date().toDateString() ? h : `${wd(d)} ${h}`;
+};
+
+const pp = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 const label = (m: string | null | undefined) => (m ? (MODE_LABEL[m as Mode] ?? m) : "");
 
@@ -55,6 +72,7 @@ function FocusLine({ p }: { p: Parachute }) {
 export function ParachuteHud() {
 	const q = useQuery({ queryKey: ["parachute"], queryFn: api.parachute, refetchInterval: 1000 });
 	const p = q.data;
+	if (p?.lang) setLang(p.lang);
 	const left = p?.quota ? Math.max(0, 100 - p.quota.usedPercent) : null;
 	const over = !!p?.session && p.goal != null && (p.now?.spent ?? 0) >= p.goal;
 	const off = !!p?.focus?.off || over;
@@ -65,22 +83,30 @@ export function ParachuteHud() {
 		refetchInterval: 5000,
 		enabled: inboxZero,
 	});
-	const spent =
-		p?.session && p.quota && p.session.pctStart != null
-			? p.quota.usedPercent - p.session.pctStart
-			: null;
+	const pace = p?.session
+		? sessionPace(
+				p.session.pctStart,
+				p.quota?.usedPercent ?? null,
+				p.session.activeMs,
+				Date.now(),
+				p.quota?.resetsAt ?? null,
+			)
+		: null;
+	// the session's own projection, when there is one, replaces the week's (same words, two answers)
+	const weekRunsOut = pace?.endsAt || pace?.lastsToReset ? null : p?.runsOutAt;
 	return (
 		<div className={off ? "hud hud-off h-full" : "hud h-full"} data-tauri-drag-region>
+			<img src={mark} alt="Parachute" className="hud-mark" />
 			{!!p?.semEvento && (
 				<span
 					className="hud-badge"
-					title={`${p.semEvento} confirmado(s) sem evento na agenda: veja no zapzero`}
+					title={tf("{n} confirmado(s) sem evento na agenda: veja no zapzero", { n: p.semEvento })}
 				>
-					{p.semEvento} sem evento
+					{tf("{n} sem evento", { n: p.semEvento })}
 				</span>
 			)}
 			{!p ? (
-				<p className="hud-sub">{q.error ? "zapzero fora do ar" : "…"}</p>
+				<p className="hud-sub">{q.error ? t("zapzero fora do ar") : "…"}</p>
 			) : p.session ? (
 				<>
 					<div className="hud-time" data-tauri-drag-region>
@@ -88,17 +114,20 @@ export function ParachuteHud() {
 					</div>
 					{over ? (
 						<p className="hud-sub">
-							meta da sessão: {p.goal}% · já gastou {p.now?.spent}%: hora de parar
+							{tf("meta da sessão: {goal}% · já gastou {spent}%: hora de parar", {
+								goal: p.goal ?? 0,
+								spent: p.now?.spent ?? 0,
+							})}
 						</p>
 					) : inboxZero && !p.focus?.off ? (
 						<p className="hud-sub truncate">
-							próximo: {next.data?.[0] ? next.data[0].title : "nada na fila"}
+							{t("próximo:")} {next.data?.[0] ? next.data[0].title : t("nada na fila")}
 						</p>
 					) : p.focus?.off || p.focus?.mode || p.focus?.suggested ? (
 						<FocusLine p={p} />
 					) : (
 						<p className="hud-sub" data-tauri-drag-region>
-							{p.session.idle ? "pausado · Mac parado" : "sessão do Skydive"}
+							{p.session.idle ? t("pausado · Mac parado") : t("sessão do Skydive")}
 						</p>
 					)}
 				</>
@@ -108,20 +137,38 @@ export function ParachuteHud() {
 						{p.last ? clock(p.last.active_ms) : "--:--"}
 					</div>
 					<p className="hud-sub" data-tauri-drag-region>
-						Skydive fechado{p.last ? " · última sessão" : ""}
+						{t("Skydive fechado")}
+						{p.last ? ` · ${t("última sessão")}` : ""}
 					</p>
 				</>
 			)}
 			{p && (
 				<p className={left != null && left < 10 ? "hud-quota hud-alert" : "hud-quota"}>
 					{left == null
-						? "cota da semana: sem dado"
-						: p.runsOutAt
-							? `restam ${left}% · nesse ritmo acaba ${day(p.runsOutAt)}`
-							: `restam ${left}% da semana${p.quota?.resetsAt ? ` · volta ${day(p.quota.resetsAt)}` : ""}`}
-					{spent != null && spent > 0 ? ` · sessão gastou ${spent}%` : ""}
+						? t("cota da semana: sem dado")
+						: weekRunsOut
+							? tf("restam {left}% · nesse ritmo acaba {day}", {
+									left: pp(left),
+									day: day(weekRunsOut),
+								})
+							: p.quota?.resetsAt
+								? tf("restam {left}% · volta {day}", {
+										left: pp(left),
+										day: day(p.quota.resetsAt),
+									})
+								: tf("restam {left}% da semana", { left: pp(left) })}
 				</p>
 			)}
+			{pace && (
+				<p className="hud-quota">
+					{tf("{min} min · {spent}% do limite", { min: pace.min, spent: pp(pace.spent) })}
+				</p>
+			)}
+			{pace?.endsAt ? (
+				<p className="hud-quota">{tf("nesse ritmo acaba ~{at}", { at: hour(pace.endsAt) })}</p>
+			) : pace?.lastsToReset ? (
+				<p className="hud-quota">{t("nesse ritmo dura até a cota voltar")}</p>
+			) : null}
 		</div>
 	);
 }
@@ -131,7 +178,10 @@ export function ParachuteScreen() {
 	const q = useQuery({ queryKey: ["parachute"], queryFn: api.parachute, refetchInterval: 1000 });
 	return (
 		<div className={`${COLUMN} overflow-y-auto py-6`}>
-			<h1 className="text-[34px]">Parachute</h1>
+			<h1 className="flex items-center gap-2 text-[34px]">
+				<img src={mark} alt="" className="size-9" />
+				Parachute
+			</h1>
 			<p className="mt-1 text-sm text-muted">
 				O tempo da sessão do Skydive (só conta com o Mac em uso) e quanto da cota da semana resta.
 			</p>

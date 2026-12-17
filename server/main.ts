@@ -871,7 +871,13 @@ const cachedStats = () => {
 app.get("/api/stats", (c) => c.json(cachedStats()));
 
 // Parachute: Skydive in use, session time, the week's quota. Read-only, no AI (skydive.ts)
-app.get("/api/parachute", (c) => c.json({ ...skydive.status(), semEvento: missedList().length }));
+app.get("/api/parachute", (c) =>
+	c.json({
+		...skydive.status(),
+		semEvento: missedList().length,
+		lang: store.kvGet("lang") === "en" ? "en" : "pt",
+	}),
+);
 app.post("/api/focus", async (c) => {
 	const p = z
 		.object({ mode: z.string().max(20).nullable() })

@@ -162,3 +162,24 @@ export function summary(
 		spent: pctStart != null && pctEnd != null ? Math.max(0, pctEnd - pctStart) : null,
 	};
 }
+
+/**
+ * Pure: the session's pace from the quota's own %: minutes in use, % of the limit spent since the session
+ * started, and when the limit runs out if that pace (per minute in use) continues. No projection under
+ * 1 pp or 3 min (too little to mean anything); lastsToReset = the pace runs past the reset.
+ */
+export function sessionPace(
+	pctStart: number | null,
+	used: number | null,
+	activeMs: number,
+	now: number,
+	resetsAt: number | null,
+): { min: number; spent: number; endsAt: number | null; lastsToReset: boolean } | null {
+	if (pctStart == null || used == null) return null;
+	const spent = Math.max(0, used - pctStart);
+	const base = { min: Math.floor(activeMs / 60_000), spent, endsAt: null, lastsToReset: false };
+	if (spent < 1 || activeMs < 180_000) return base;
+	const endsAt = Math.round(now + (Math.max(0, 100 - used) * activeMs) / spent);
+	if (resetsAt != null && endsAt >= resetsAt) return { ...base, lastsToReset: true };
+	return { ...base, endsAt };
+}

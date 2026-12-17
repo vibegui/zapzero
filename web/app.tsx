@@ -31,7 +31,6 @@ import {
 	SlidersHorizontal,
 	Sparkles,
 	Tag,
-	Timer,
 	Undo2,
 	UserRound,
 	Users,
@@ -61,6 +60,7 @@ import {
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 import logo from "./logo.svg";
 import { MissedBlock } from "./missed.tsx";
+import parachute from "./parachute.png";
 import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
 import { PerfStrip, usePerfHeadline } from "./stats.tsx";
 
@@ -479,7 +479,7 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					className="mt-3 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
 					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
 				>
-					<Timer className="size-4" />
+					<img src={parachute} alt="" className="size-4" />
 					<span>Parachute</span>
 				</Link>
 				<Link

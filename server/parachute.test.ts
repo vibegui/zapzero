@@ -5,6 +5,7 @@ import {
 	IDLE_MS,
 	parseQuota,
 	runsOutAt,
+	sessionPace,
 	suggestMode,
 	summary,
 	tick,
@@ -116,4 +117,35 @@ test("pace: the quota runs out before the reset at this pace, or null", () => {
 test("session summary: decisions per minute in use and the week's % spent", () => {
 	expect(summary(12, 20 * 60_000, 40, 46)).toEqual({ decided: 12, perMin: 0.6, spent: 6 });
 	expect(summary(3, 30_000, null, 50)).toEqual({ decided: 3, perMin: null, spent: null });
+});
+
+test("session pace: % of the limit since the start, and when it runs out at that pace", () => {
+	const now = 1_000_000_000;
+	const min = 60_000;
+	expect(sessionPace(null, 40, 10 * min, now, null)).toBeNull();
+	expect(sessionPace(30, null, 10 * min, now, null)).toBeNull();
+	// too little to project: under 1 pp, or under 3 min
+	expect(sessionPace(30, 30.5, 20 * min, now, null)).toEqual({
+		min: 20,
+		spent: 0.5,
+		endsAt: null,
+		lastsToReset: false,
+	});
+	expect(sessionPace(30, 32, 2 * min, now, null)?.endsAt).toBeNull();
+	// 4 pp in 20 min = 0.2 pp/min; 66 left = 330 min
+	expect(sessionPace(30, 34, 20 * min, now, null)).toEqual({
+		min: 20,
+		spent: 4,
+		endsAt: now + 330 * min,
+		lastsToReset: false,
+	});
+	// past the reset: it lasts until the reset
+	expect(sessionPace(30, 34, 20 * min, now, now + 60 * min)).toEqual({
+		min: 20,
+		spent: 4,
+		endsAt: null,
+		lastsToReset: true,
+	});
+	// the % went down (the window reset mid-session): nothing spent, no projection
+	expect(sessionPace(90, 2, 20 * min, now, null)?.spent).toBe(0);
 });

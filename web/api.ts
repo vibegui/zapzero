@@ -90,6 +90,8 @@ export type QueueItem = {
 export type Parachute = {
 	/** confirmed meetings with no calendar event: the HUD's badge */
 	semEvento?: number;
+	/** the panel's language, for the HUD window (it has no shell to set it) */
+	lang?: "pt" | "en";
 	running: boolean;
 	session: { start: number; activeMs: number; idle: boolean; pctStart: number | null } | null;
 	quota: Quota | null;

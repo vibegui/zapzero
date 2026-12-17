@@ -32,6 +32,26 @@ export function tReason(r: string) {
 }
 
 const EN: Record<string, string> = {
+	// Parachute's HUD (web/parachute.tsx)
+	"{n} confirmado(s) sem evento na agenda: veja no zapzero":
+		"{n} confirmed with no calendar event: see zapzero",
+	"{n} sem evento": "{n} no event",
+	"zapzero fora do ar": "zapzero is down",
+	"meta da sessão: {goal}% · já gastou {spent}%: hora de parar":
+		"session cap: {goal}% · spent {spent}%: time to stop",
+	"próximo:": "next:",
+	"nada na fila": "queue empty",
+	"pausado · Mac parado": "paused · Mac idle",
+	"sessão do Skydive": "Skydive session",
+	"Skydive fechado": "Skydive closed",
+	"última sessão": "last session",
+	"cota da semana: sem dado": "weekly quota: no data",
+	"restam {left}% · nesse ritmo acaba {day}": "{left}% left · at this pace it runs out {day}",
+	"restam {left}% da semana": "{left}% of the week left",
+	"restam {left}% · volta {day}": "{left}% left · resets {day}",
+	"{min} min · {spent}% do limite": "{min} min · {spent}% of the limit",
+	"nesse ritmo acaba ~{at}": "at this pace it runs out ~{at}",
+	"nesse ritmo dura até a cota voltar": "at this pace it lasts until the reset",
 	controlando: "driving",
 	trocar: "switch",
 	"Qual caixa o zapzero controla": "Which inbox zapzero drives",
