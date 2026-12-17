@@ -125,6 +125,11 @@ export function SourceList({ src: pick }: { src: string }) {
 	const [snoozing, setSnoozing] = useState(false);
 	const cur = items[Math.min(sel, items.length - 1)];
 	const name = NAMES[pick] ?? pick;
+	// the open item, for the waiting grid above the list (web/stats.tsx WaitingGrid)
+	useEffect(() => {
+		qc.setQueryData(["current"], cur?.key ?? null);
+		return () => void qc.setQueryData(["current"], null);
+	}, [qc, cur?.key]);
 	const decide = useMutation({
 		mutationFn: (b: { item: RankedItem; kind: "done" | "skip" | "ignore" }) =>
 			api.decideItem({ key: b.item.key, rev: b.item.rev, kind: b.kind }),

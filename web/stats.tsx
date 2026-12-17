@@ -1,7 +1,7 @@
 // Desempenho: how fast and how often the owner answers, week by week. Same numbers as `bun server/main.ts stats`.
 // The screen, the strip above every other screen and the sidebar entry read one query and one set of numbers (perf.ts).
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -192,7 +192,6 @@ export function PerfStrip({ wide }: { wide: boolean }) {
 // ---- who is waiting, by the day of their last message ------------------------------------------
 
 const SRC_NAMES: Record<string, string> = { wa: "WhatsApp", deco: "deco.chat", gmail: "Gmail" };
-const CELL = "size-[9px] rounded-[2px]";
 /** caju: someone waits on the owner; 4 steps of the busiest day */
 const SHADE = ["bg-sunken", "bg-caju/30", "bg-caju/55", "bg-caju/80", "bg-caju"];
 const dayLabel = (d: Date) =>
@@ -227,6 +226,20 @@ export function WaitingGrid({
 	useEffect(() => setSrc(source), [source]);
 	const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
 	const [sel, setSel] = useState<number | null>(null);
+	// the chat open in the list: its pk in the URL (WhatsApp), or the key SourceList publishes (deco, Gmail)
+	const pk = useRouterState({ select: (st) => (st.location.search as { pk?: number }).pk });
+	const srcCur = useQuery<string | null>({
+		queryKey: ["current"],
+		queryFn: () => null,
+		enabled: false,
+	}).data;
+	const current = source === "wa" ? (pk ? `wa:${pk}` : null) : (srcCur ?? null);
+	// another chat in the list: its day takes over from a clicked square
+	const [seen, setSeen] = useState(current);
+	if (seen !== current) {
+		setSeen(current);
+		setSel(null);
+	}
 	const card = useRef<HTMLDivElement>(null);
 	// narrow: today (the right end) in sight, once, when the grid appears
 	const scroller = useCallback((el: HTMLDivElement | null) => {
@@ -250,7 +263,14 @@ export function WaitingGrid({
 					.map((p) => p.name)
 					.join(", ")} ${tf("+{n} outras", { n: ps.length - 6 })}`
 			: ps.map((p) => p.name).join(", ");
-	const picked = sel != null ? g.days[sel] : null;
+	const curDay = current == null ? -1 : g.days.findIndex((d) => d.some((p) => p.key === current));
+	const shown = sel ?? (curDay >= 0 ? curDay : null);
+	const picked = shown != null ? g.days[shown] : null;
+	// week columns share the width; rows follow the column width up to 16px, so the grid stays ~120px tall
+	const tracks = {
+		gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+		gridTemplateRows: `repeat(7, min(calc((100cqw - ${2 * (cols - 1)}px) / ${cols}), 16px))`,
+	};
 	return (
 		<div className={clsx("shrink-0", className)}>
 			<div
@@ -301,52 +321,67 @@ export function WaitingGrid({
 						</span>
 					)}
 				</div>
-				<div ref={scroller} className="max-w-full overflow-x-auto">
-					<div className="flex h-3 gap-[2px] text-[9px] leading-none text-faint">
+				<div
+					ref={scroller}
+					className="-mx-0.5 max-w-none overflow-x-auto p-0.5"
+					onScroll={() => setHover(null)}
+				>
+					<div
+						className="grid h-3 min-w-[530px] gap-x-[2px] overflow-hidden text-[9px] leading-none text-faint"
+						style={{ gridTemplateColumns: tracks.gridTemplateColumns }}
+					>
 						{Array.from({ length: cols }, (_, c) => {
 							const d = cellDate(g.start, 7 * c);
 							// the column where a month starts, not the first (a partial month)
 							const label = c > 0 && d.getDate() <= 7;
 							return (
 								// biome-ignore lint/suspicious/noArrayIndexKey: one per week column
-								<span key={c} className="w-[9px] shrink-0 overflow-visible whitespace-nowrap">
+								<span key={c} className="overflow-visible whitespace-nowrap">
 									{label && d.toLocaleDateString(locale(), { month: "short" }).replace(".", "")}
 								</span>
 							);
 						})}
 					</div>
-					{/* biome-ignore lint/a11y/noStaticElementInteractions: leaving the grid hides the tooltip; each day is a button */}
-					<div
-						className="mt-0.5 grid w-max grid-flow-col grid-rows-7 gap-[2px]"
-						onMouseLeave={() => setHover(null)}
-					>
-						{g.days.map((ps, i) => (
-							<button
-								// biome-ignore lint/suspicious/noArrayIndexKey: one per day
-								key={i}
-								type="button"
-								aria-label={`${dayLabel(cellDate(g.start, i))}: ${tf("{n} esperando", { n: ps.length })}`}
-								aria-pressed={sel === i}
-								onMouseEnter={(e) => {
-									const r = e.currentTarget.getBoundingClientRect();
-									const b = card.current!.getBoundingClientRect();
-									setHover({ i, x: r.left - b.left + r.width / 2, y: r.top - b.top });
-								}}
-								onClick={() => setSel(sel === i || !ps.length ? null : i)}
-								className={clsx(
-									CELL,
-									SHADE[level(ps.length, g.max)],
-									sel === i && "ring-2 ring-ink",
-									ps.length > 0 && "cursor-pointer",
-								)}
-							/>
-						))}
+					<div className="@container mt-0.5 min-w-[530px]">
+						{/* biome-ignore lint/a11y/noStaticElementInteractions: leaving the grid hides the tooltip; each day is a button */}
+						<div
+							className="grid grid-flow-col gap-[2px]"
+							style={tracks}
+							onMouseLeave={() => setHover(null)}
+						>
+							{g.days.map((ps, i) => (
+								<button
+									// biome-ignore lint/suspicious/noArrayIndexKey: one per day
+									key={i}
+									type="button"
+									aria-label={`${dayLabel(cellDate(g.start, i))}: ${tf("{n} esperando", { n: ps.length })}`}
+									aria-pressed={shown === i}
+									onMouseEnter={(e) => {
+										const r = e.currentTarget.getBoundingClientRect();
+										const b = card.current!.getBoundingClientRect();
+										setHover({ i, x: r.left - b.left + r.width / 2, y: r.top - b.top });
+									}}
+									onClick={() => setSel(shown === i || !ps.length ? null : i)}
+									className={clsx(
+										"rounded-[2px]",
+										SHADE[level(ps.length, g.max)],
+										shown === i && "ring-2 ring-ink",
+										ps.length > 0 && "cursor-pointer",
+									)}
+								/>
+							))}
+						</div>
 					</div>
 				</div>
 				{hover && (
 					<div
-						className="pointer-events-none absolute z-20 max-w-72 -translate-x-1/2 -translate-y-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] shadow-lg"
-						style={{ left: Math.max(150, hover.x), top: hover.y - 6 }}
+						className="pointer-events-none absolute z-20 w-max max-w-72 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] shadow-lg"
+						style={{
+							// anchored on the square at the same fraction it sits in the card: never past either edge
+							left: hover.x,
+							top: hover.y - 6,
+							transform: `translate(-${(100 * hover.x) / (card.current?.clientWidth || 1)}%, -100%)`,
+						}}
 					>
 						<div className="font-semibold">
 							{dayLabel(cellDate(g.start, hover.i))} ·{" "}
@@ -359,13 +394,16 @@ export function WaitingGrid({
 				)}
 				{picked && (
 					<div className="flex w-full flex-wrap items-center gap-1.5 border-t border-line pt-2 text-[12px]">
-						<span className="text-faint">{dayLabel(cellDate(g.start, sel!))}:</span>
+						<span className="text-faint">{dayLabel(cellDate(g.start, shown!))}:</span>
 						{picked.map((p) => (
 							<button
 								key={p.key}
 								type="button"
 								onClick={() => open(p)}
-								className="rounded-full border border-line px-2 py-0.5 hover:bg-sunken"
+								className={clsx(
+									"rounded-full border px-2 py-0.5 hover:bg-sunken",
+									p.key === current ? "border-ink bg-accent-soft text-ink" : "border-line",
+								)}
 							>
 								{p.name}
 								<span className="ml-1 text-faint">{SRC_NAMES[p.src]}</span>
