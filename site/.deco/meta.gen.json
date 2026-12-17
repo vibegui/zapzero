@@ -34,6 +34,10 @@
           "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9BcmVhcy50c3g=",
           "namespace": "site"
         },
+        "site/sections/Linkedin.tsx": {
+          "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+          "namespace": "site"
+        },
         "site/sections/Footer.tsx": {
           "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
           "namespace": "site"
@@ -1060,6 +1064,10 @@
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
               },
               {
+                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
+              },
+              {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
               },
@@ -1386,6 +1394,10 @@
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
                     },
                     {
+                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
+                    },
+                    {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
                     },
@@ -1473,6 +1485,10 @@
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
               },
               {
+                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
+              },
+              {
                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
               },
@@ -1554,6 +1570,10 @@
                     {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9BcmVhcy50c3g=",
                       "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
+                    },
+                    {
+                      "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+                      "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
                     },
                     {
                       "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
@@ -1667,6 +1687,10 @@
                               {
                                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9BcmVhcy50c3g=",
                                 "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
+                              },
+                              {
+                                "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+                                "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
                               },
                               {
                                 "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
@@ -2548,6 +2572,133 @@
           }
         }
       },
+      "c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props": {
+        "type": "object",
+        "properties": {
+          "kicker": {
+            "type": "string",
+            "nullable": true,
+            "title": "Rótulo"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "title": "Título"
+          },
+          "dim": {
+            "type": "string",
+            "nullable": true,
+            "title": "Segunda linha (mais clara)"
+          },
+          "call": {
+            "type": "string",
+            "nullable": true,
+            "title": "Comando no mock"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "title": "Nome no mock (fictício)"
+          },
+          "headline": {
+            "type": "string",
+            "nullable": true,
+            "title": "Cargo e empresa no mock (fictício)"
+          },
+          "meta": {
+            "type": "string",
+            "nullable": true,
+            "title": "Linha de detalhe no mock (fictício)"
+          },
+          "historyTitle": {
+            "type": "string",
+            "nullable": true,
+            "title": "Título da lista de experiência"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "title": "Cargo"
+                },
+                "company": {
+                  "type": "string",
+                  "title": "Empresa"
+                },
+                "period": {
+                  "type": "string",
+                  "nullable": true,
+                  "title": "Período"
+                }
+              },
+              "required": [
+                "title",
+                "company"
+              ],
+              "titleBy": "title"
+            },
+            "nullable": true,
+            "title": "Experiência no mock (fictícia)"
+          },
+          "footnote": {
+            "type": "string",
+            "nullable": true,
+            "title": "Rodapé do mock"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "title": "Título"
+                },
+                "text": {
+                  "type": "string",
+                  "title": "Texto"
+                }
+              },
+              "required": [
+                "title",
+                "text"
+              ],
+              "titleBy": "title"
+            },
+            "nullable": true,
+            "title": "Passos"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "title": "Nota final"
+          }
+        }
+      },
+      "c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=": {
+        "title": "site/sections/Linkedin.tsx",
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
+          }
+        ],
+        "required": [
+          "__resolveType"
+        ],
+        "properties": {
+          "__resolveType": {
+            "type": "string",
+            "enum": [
+              "site/sections/Linkedin.tsx"
+            ],
+            "default": "site/sections/Linkedin.tsx"
+          }
+        }
+      },
       "c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props": {
         "type": "object",
         "properties": {
@@ -3148,6 +3299,10 @@
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
           },
           {
+            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
+          },
+          {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0Zvb3Rlci50c3g=@Props"
           },
@@ -3225,6 +3380,10 @@
           {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9BcmVhcy50c3g=",
             "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0FyZWFzLnRzeA==@Props"
+          },
+          {
+            "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9MaW5rZWRpbi50c3g=",
+            "inputSchema": "#/definitions/c3JjL3NlY3Rpb25zL0xpbmtlZGluLnRzeA==@Props"
           },
           {
             "$ref": "#/definitions/c2l0ZS9zZWN0aW9ucy9Gb290ZXIudHN4",

@@ -432,6 +432,45 @@
       ]
     },
     {
+      "__resolveType": "site/sections/Linkedin.tsx",
+      "kicker": "Browser extension",
+      "title": "Who is this person?",
+      "dim": "zapzero asks LinkedIn.",
+      "call": "linkedin_profile · Marina Okada",
+      "name": "Marina Okada",
+      "headline": "Head of Purchasing · Aurora Retail",
+      "meta": "Curitiba, Brazil · 12 mutual connections",
+      "historyTitle": "Experience",
+      "history": [
+        {
+          "title": "Head of Purchasing",
+          "company": "Aurora Retail",
+          "period": "2023 – now"
+        },
+        {
+          "title": "Category Manager",
+          "company": "Lume Market",
+          "period": "2019 – 2023"
+        }
+      ],
+      "footnote": "Made-up profile. Kept 7 days on your Mac.",
+      "steps": [
+        {
+          "title": "In your browser, with your login.",
+          "text": "An extension for Chrome or Comet searches LinkedIn with the session you already have open. The cookie never leaves the browser: not even zapzero gets it."
+        },
+        {
+          "title": "Only what you ask for.",
+          "text": "One person or company at a time: when you click Search LinkedIn in a chat, or when your agent asks through MCP or the CLI. It never sweeps your contacts."
+        },
+        {
+          "title": "With brakes on.",
+          "text": "At most one request every 3 s and 300 a day, and it stops for hours if LinkedIn complains. Each answer is kept for 7 days on your Mac."
+        }
+      ],
+      "note": "Independent extension, not affiliated with LinkedIn. It uses your account, so what LinkedIn allows that account still applies."
+    },
+    {
       "__resolveType": "site/sections/Pricing.tsx",
       "kicker": "What it costs",
       "title": "Already paid for.",

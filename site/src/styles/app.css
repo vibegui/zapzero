@@ -1661,3 +1661,43 @@ button.btn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---- linkedin: a made-up profile, as zapzero gets it ---- */
+.li-call {
+  margin-bottom: 18px;
+  font: 12px var(--mono);
+  color: var(--faint);
+}
+.li-headline {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.li-meta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.li-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.li-history li {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.li-history span {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+}
+.li-foot {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--faint);
+}

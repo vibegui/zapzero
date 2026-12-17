@@ -426,6 +426,45 @@
       ]
     },
     {
+      "__resolveType": "site/sections/Linkedin.tsx",
+      "kicker": "Extensão do navegador",
+      "title": "Quem é essa pessoa?",
+      "dim": "O zapzero pergunta pro LinkedIn.",
+      "call": "linkedin_profile · Marina Okada",
+      "name": "Marina Okada",
+      "headline": "Head de Compras · Varejo Aurora",
+      "meta": "Curitiba, PR · 12 conexões em comum",
+      "historyTitle": "Experiência",
+      "history": [
+        {
+          "title": "Head de Compras",
+          "company": "Varejo Aurora",
+          "period": "2023 – hoje"
+        },
+        {
+          "title": "Gerente de Categoria",
+          "company": "Mercado Lume",
+          "period": "2019 – 2023"
+        }
+      ],
+      "footnote": "Perfil fictício. Guardado 7 dias no seu Mac.",
+      "steps": [
+        {
+          "title": "No seu navegador, com o seu login.",
+          "text": "Uma extensão pro Chrome ou Comet busca no LinkedIn com a sessão que você já tem aberta. O cookie nunca sai do navegador: nem o zapzero recebe."
+        },
+        {
+          "title": "Só o que você pedir.",
+          "text": "Uma pessoa ou empresa por vez: quando você clica em Buscar no LinkedIn numa conversa, ou quando o seu agente pergunta pelo MCP ou pela CLI. Nada de varrer seus contatos."
+        },
+        {
+          "title": "Com freio.",
+          "text": "No máximo uma busca a cada 3 s e 300 por dia, e para por horas se o LinkedIn reclamar. Cada resposta fica guardada 7 dias no seu Mac."
+        }
+      ],
+      "note": "Extensão independente, sem vínculo com o LinkedIn. Usa a sua conta, então vale o que o LinkedIn permite a ela."
+    },
+    {
       "__resolveType": "site/sections/Pricing.tsx",
       "kicker": "Quanto custa",
       "title": "Já está pago.",
