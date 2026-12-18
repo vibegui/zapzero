@@ -3,7 +3,8 @@
 // The webhook posts as its own BOT, never as the owner, so no agent reads it as the owner's instruction. Only fields
 // zapzero's brief wrote travel (who, what is pending, what is at stake), cleaned of numbers and emails and clipped;
 // never message text, never a phone. Worst case per refresh: MAX_RUN POSTs, stop at the first failure; MAX_DAY a day.
-import { PORT } from "./env.ts";
+import { createHmac } from "node:crypto";
+import { PORT, TOKEN } from "./env.ts";
 import { buildInbox, CATEGORIES, type Item } from "./inbox.ts";
 import * as store from "./store.ts";
 import { chats } from "./wa.ts";
@@ -24,6 +25,15 @@ export function clean(s: string, n: number) {
 	return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 }
 
+/** Signs a chat's backlink: only links zapzero made open a chat, so a random page can't probe pks via the redirect. */
+export const openSig = (pk: number, key = TOKEN) =>
+	createHmac("sha256", key).update(`open:${pk}`).digest("hex").slice(0, 16);
+
+/** deco.chat cards take only http(s) links, so the button points at the local server, which hands the chat to
+ * zapzero.app (zapzero://chat/<pk>); the app opens WhatsApp Desktop on it. Only a pk and a signature travel. */
+export const openLink = (pk: number, port = PORT, key = TOKEN) =>
+	`http://127.0.0.1:${port}/open/${pk}?s=${openSig(pk, key)}`;
+
 export function pendingCandidates(items: Item[], since: number) {
 	return items.filter(
 		(item) =>
@@ -41,7 +51,7 @@ export function threadPost(item: Item, port = PORT) {
 	if (!b) return null;
 	const who = clean(item.name, 40) || "Contato";
 	const pendente = clean(b.pendente, 300);
-	const link = `http://127.0.0.1:${port}/#/chat/${item.pk}`;
+	const link = openLink(item.pk, port);
 	const fields: [string, string][] = [
 		["Pessoa", who],
 		["Prioridade", CATEGORIES.find((c) => c.id === item.category)?.label ?? item.category],
@@ -58,14 +68,14 @@ export function threadPost(item: Item, port = PORT) {
 		p: { type: "Text", props: { content: pendente, style: "plain" } },
 		f: { type: "Fields", props: {}, children: fields.map((_, i) => `f${i}`) },
 		a: { type: "Actions", props: {}, children: ["l"] },
-		l: { type: "LinkButton", props: { label: "Abrir no zapzero", url: link, style: "primary" } },
+		l: { type: "LinkButton", props: { label: "Abrir no WhatsApp", url: link, style: "primary" } },
 	};
 	fields.forEach(([label, value], i) => {
 		elements[`f${i}`] = { type: "Field", props: { label, value } };
 	});
 	return {
 		title: clean(`${who}: ${pendente}`, 120),
-		text: `Abrir no zapzero (neste Mac): ${link}`,
+		text: `Abrir no WhatsApp (neste Mac): ${link}`,
 		card: { root: "c", elements },
 		key: `zapzero:wa:${item.pk}`,
 	};

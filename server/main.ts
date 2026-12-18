@@ -44,7 +44,7 @@ import {
 import * as li from "./linkedin.ts";
 import { agentNotice, handleMcp, noticeText, SCREEN } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
-import { publishPendingThreads } from "./room-threads.ts";
+import { openSig, publishPendingThreads } from "./room-threads.ts";
 import * as skydive from "./skydive.ts";
 import * as gmailSrc from "./sources/gmail.ts";
 import { refreshSources, SOURCES } from "./sources/index.ts";
@@ -1353,6 +1353,17 @@ app.use("/*", async (c, next) => {
 	await next();
 	c.header("access-control-allow-origin", "*");
 });
+// a room thread's button (room-threads.ts): signed, so only links zapzero made act; it hands the chat to
+// zapzero.app, which opens WhatsApp Desktop on it. Nothing but the pk is in the redirect.
+app.get("/open/:pk", (c) => {
+	const pk = Number(c.req.param("pk"));
+	const got = Buffer.from(c.req.query("s") ?? "");
+	const want = Buffer.from(openSig(pk));
+	if (!Number.isInteger(pk) || got.length !== want.length || !timingSafeEqual(got, want))
+		return c.text("link inválido", 403);
+	return c.redirect(`zapzero://chat/${pk}`, 302);
+});
+
 app.use("/*", serveStatic({ root: "./dist" }));
 app.get("/*", serveStatic({ path: "./dist/index.html" }));
 

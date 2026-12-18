@@ -164,6 +164,26 @@ fn show(app: &AppHandle, path: Option<&str>) {
     let _ = w.set_focus();
 }
 
+/// zapzero://chat/<pk> (a room thread's button, via the server's /open): WhatsApp Desktop on that chat, through
+/// the server's /api/open (it knows the number; it never comes here). No number (a group, an @lid contact): the
+/// panel on that chat instead.
+fn open_link(app: &AppHandle, url: &Url) {
+    if url.scheme() != "zapzero" || url.host_str() != Some("chat") {
+        return;
+    }
+    let pk = url.path().trim_start_matches('/').to_string();
+    if pk.is_empty() || !pk.bytes().all(|b| b.is_ascii_digit()) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let opened = call("POST", &format!("/api/open/{pk}"));
+        if opened.as_ref().map(|r| r["via"] == "chat") != Some(true) {
+            show(&app, Some(&format!("/chat/{pk}")));
+        }
+    });
+}
+
 fn items(inbox: &serde_json::Value, id: &str) -> Vec<serde_json::Value> {
     inbox["categories"]
         .as_array()
@@ -513,6 +533,8 @@ fn main() {
         // a click on the Dock icon brings the hidden window back
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show(app, None),
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => urls.iter().for_each(|u| open_link(app, u)),
         RunEvent::Exit => {
             if let Some(c) = app.state::<Server>().0.lock().unwrap().take() {
                 let _ = c.kill();

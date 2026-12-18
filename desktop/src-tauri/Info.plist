@@ -4,5 +4,16 @@
 <dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>zapzero archives a chat in WhatsApp when you ask it to.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.zapzero.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>zapzero</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
