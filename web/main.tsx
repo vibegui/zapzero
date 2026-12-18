@@ -10,8 +10,8 @@ import {
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AgendaScreen } from "./agenda.tsx";
-import type { CategoryId } from "./api.ts";
-import { Category, Done, Shell, VoiceScreen } from "./app.tsx";
+import { type CategoryId, TOKEN } from "./api.ts";
+import { Category, Done, Shell, useInbox, VoiceScreen } from "./app.tsx";
 import { ContactsScreen } from "./contacts.tsx";
 import { DigestScreen } from "./digest.tsx";
 import { ExtensionScreen } from "./extension.tsx";
@@ -44,6 +44,23 @@ const category = createRoute({
 		const { cat } = category.useParams();
 		const { pk } = category.useSearch();
 		return <Category view={{ kind: "cat", id: cat as CategoryId }} pk={pk} />;
+	},
+});
+const chatLink = createRoute({
+	getParentRoute: () => root,
+	path: "/chat/$chatPk",
+	component: function ChatLinkRoute() {
+		const { chatPk } = chatLink.useParams();
+		const pk = Number(chatPk);
+		const inbox = useInbox();
+		const item = (inbox.data?.categories ?? [])
+			.flatMap((category) => category.items)
+			.find((entry) => entry.pk === pk);
+		if (item)
+			return <Navigate to="/c/$cat" params={{ cat: item.category }} search={{ pk }} replace />;
+		if (!TOKEN) return <p>Abra este endereço numa sessão autorizada do Zapzero.</p>;
+		if (inbox.isPending) return <p>Carregando conversa…</p>;
+		return <p>Conversa indisponível no Zapzero.</p>;
 	},
 });
 const area = createRoute({
@@ -117,6 +134,7 @@ const router = createRouter({
 	routeTree: root.addChildren([
 		index,
 		category,
+		chatLink,
 		area,
 		decisoes,
 		voz,

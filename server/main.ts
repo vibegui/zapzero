@@ -44,6 +44,7 @@ import {
 import * as li from "./linkedin.ts";
 import { agentNotice, handleMcp, noticeText, SCREEN } from "./mcp.ts";
 import { placeFront, placeLeft } from "./place.ts";
+import { publishPendingThreads } from "./room-threads.ts";
 import * as skydive from "./skydive.ts";
 import * as gmailSrc from "./sources/gmail.ts";
 import { refreshSources, SOURCES } from "./sources/index.ts";
@@ -93,6 +94,7 @@ function refresh(): Promise<void> {
 				ai.groupDigest,
 			])
 				await step(() => fn(say));
+			await step(() => publishPendingThreads(say));
 		}
 		// the other inboxes (deco.chat, Gmail): independent of WhatsApp's snapshot
 		await step(() => refreshSources(say));

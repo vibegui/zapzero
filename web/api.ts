@@ -160,8 +160,17 @@ export type DecisionRow = Decision & {
 	event: { status: "pending" | "ok" | "skipped" | "error"; result: string | null } | null;
 };
 
-/** The token arrives in the iframe URL (?t=). Kept in memory only: storage throws in a sandboxed frame. */
-export const TOKEN = new URLSearchParams(location.search).get("t") ?? "";
+/** The token arrives in the URL (?t=). A top-level tab on 127.0.0.1 also keeps it in its own localStorage, so a
+ *  backlink with no token (a deco.chat thread's "Abrir no zapzero") opens; storage throws in a sandboxed frame. */
+export const TOKEN = (() => {
+	const t = new URLSearchParams(location.search).get("t") ?? "";
+	try {
+		if (t) localStorage.setItem("zap-token", t);
+		return t || (localStorage.getItem("zap-token") ?? "");
+	} catch {
+		return t;
+	}
+})();
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
 	// relative: works under any mount path (tailscale serve --set-path=/zap)
