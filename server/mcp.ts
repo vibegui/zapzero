@@ -47,7 +47,28 @@ const semEvento = (p: SemEvento) => ({
 
 /** Screens `panel {screen}` may switch the open panel to (web/main.tsx routes). /s/… = the source it drives. */
 export const SCREEN =
-	/^\/(c\/[a-z]+|a\/[\w-]+|s\/(wa|deco|gmail)|decisoes|agenda|grupos|contatos|desempenho|sessao|feitas|voz|adiados|extensao)$/;
+	/^\/(c\/[a-z]+|a\/[\w-]+|s\/(wa|deco|gmail)|decisoes|agenda|grupos|contatos|desempenho|sessao|feitas|voz|voce|adiados|extensao)$/;
+
+/** The panel's screens as its sidebar names them (web/app.tsx Sidebar), for agents: one line, both languages. */
+const SCREENS: [path: string, pt: string, en: string][] = [
+	[
+		"/c/urgente",
+		"Caixa (urgente, semana, antigas, grupos, limpeza: /c/<lista>)",
+		"Caixa, the inbox (urgente, semana, antigas, grupos, limpeza: /c/<list>)",
+	],
+	["/decisoes", "Decisões", "Decisions"],
+	["/agenda", "Agenda (combinados sem evento)", "Agenda (meetings with no event)"],
+	["/adiados", "Adiados", "Snoozed"],
+	["/c/acompanhar", "Esperando eles", "Waiting on them"],
+	["/grupos", "Resumos dos grupos", "Group summaries"],
+	["/contatos", "Pessoas", "People"],
+	["/feitas", "Feitas", "Done"],
+	["/desempenho", "Desempenho", "Performance"],
+	["/sessao", "Parachute", "Parachute"],
+	["/voce", "Você (perfil, extensão, ajustes)", "You (profile, extension, settings)"],
+];
+export const screensLine = (lang: "pt" | "en") =>
+	`${lang === "en" ? "Screens (panel {screen})" : "Telas (panel {screen})"}: ${SCREENS.map(([p, pt, en]) => `${lang === "en" ? en : pt} ${p}`).join(", ")}`;
 
 /** "Para o agente Skydive": what the panel shows, /skydive.txt serves and the copy button copies. Never the token. */
 export function agentNotice(lang: "pt" | "en", port: number, tokenFile: string) {
@@ -64,10 +85,11 @@ export function agentNotice(lang: "pt" | "en", port: number, tokenFile: string) 
 		can: en
 			? "You can: read and rank the queue (session, inbox), open a chat (show, item_open), switch the panel's screen or source (panel {screen}), propose decisions the owner confirms (decide, item_decide). Nothing is sent, archived or read without the owner."
 			: "Você pode: ler e ordenar a fila (session, inbox), abrir uma conversa (show, item_open), trocar a tela ou a fonte do painel (panel {screen}), propor decisões que o dono confirma (decide, item_decide). Nada é enviado, arquivado ou lido sem o dono.",
+		screens: screensLine(lang),
 	};
 }
 export const noticeText = (n: ReturnType<typeof agentNotice>) =>
-	[n.title, n.url, n.auth, n.config, n.cli, n.can].join("\n");
+	[n.title, n.url, n.auth, n.config, n.cli, n.can, n.screens].join("\n");
 
 function server(api: Api) {
 	const s = new McpServer({ name: "zapzero", version: "1.0.0" });
@@ -350,8 +372,7 @@ function server(api: Api) {
 	s.registerTool(
 		"panel",
 		{
-			description:
-				"Open the zapzero panel (MCP App screen). screen = switch the owner's open panel to a screen: /c/<urgente|semana|antigas|acompanhar|grupos|limpeza>, /a/<area id>, /decisoes, /agenda, /grupos, /contatos, /desempenho, /sessao, /feitas, /voz, /adiados (snoozed), /extensao (browser extension for LinkedIn), or the source it drives: /s/wa, /s/deco, /s/gmail. panel: false = no panel open.",
+			description: `Open the zapzero panel (MCP App screen). screen = switch the owner's open panel to a screen. The sidebar's rows, top to bottom: Responder: Caixa /c/<urgente|semana|antigas|grupos|limpeza> (its meter filters by list; with no chat picked, the right column is "Antes da próxima mensagem": meetings with no event, the next snoozed chat, who owes a reply, the waiting grid, group summaries), Decisões /decisoes, Agenda /agenda. Acompanhar: Adiados /adiados, Esperando eles /c/acompanhar, Resumos dos grupos /grupos. Consultar: Pessoas /contatos, Feitas /feitas. Bottom: Parachute /sessao, Desempenho /desempenho, Você /voce (links to Seu perfil /voz, Extensão /extensao, the Skydive notice, tags). Also /a/<area id> (a tag's list) and the source it drives: /s/wa, /s/deco, /s/gmail. The window title and the main landmark name the screen ("zapzero · Caixa · Urgente"). panel: false = no panel open.`,
 			inputSchema: { screen: z.string().regex(SCREEN).optional() },
 			_meta: { ui: { resourceUri: PANEL }, "ui/resourceUri": PANEL },
 		},

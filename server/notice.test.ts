@@ -10,12 +10,13 @@ test("Skydive notice: URL, token file, config, never the token", () => {
 		expect(s).toContain("[mcp_servers.zapzero]");
 		expect(s).toContain("zapzero mcp");
 		expect(s).not.toContain(TOKEN);
-		expect(s.split("\n").length).toBeLessThanOrEqual(9);
+		expect(s).toContain("/voce");
+		expect(s.split("\n").length).toBeLessThanOrEqual(10);
 	}
 });
 
 test("panel screens: the allowlist", () => {
-	for (const ok of ["/agenda", "/c/urgente", "/s/gmail", "/a/familia", "/sessao"])
+	for (const ok of ["/agenda", "/c/urgente", "/s/gmail", "/a/familia", "/sessao", "/voce"])
 		expect(SCREEN.test(ok)).toBe(true);
 	for (const no of ["/", "//evil.com", "/s/x", "https://x", "/agenda?x=1", "/c/../voz"])
 		expect(SCREEN.test(no)).toBe(false);

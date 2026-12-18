@@ -102,6 +102,13 @@ shortest loop: you never search, zapzero hands you the queue.
 4. When the owner stops, or `now.spent` reaches `goal`: say what the session did (`now.decided`,
    `now.perMin`, `now.spent`) in one line. The HUD shows the same numbers.
 
+Reading the panel off the screen: the window title and the main landmark name the screen
+("zapzero · Caixa · Urgente"). The sidebar has three groups, each row a route `panel {screen}` opens:
+Responder (Caixa `/c/urgente`, Decisões `/decisoes`, Agenda `/agenda`), Acompanhar (Adiados `/adiados`,
+Esperando eles `/c/acompanhar`, Resumos dos grupos `/grupos`), Consultar (Pessoas `/contatos`, Feitas
+`/feitas`), then Parachute `/sessao`, the reply rate (`/desempenho`) and Você `/voce` (profile, extension,
+the Skydive notice). With no chat picked, the Caixa's right column is "Antes da próxima mensagem".
+
 ### Gmail: set it up through deco Studio
 
 Gmail reaches zapzero read-only through the owner's deco Studio: the Gmail connection of a Studio org, read
