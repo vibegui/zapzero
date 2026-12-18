@@ -19,6 +19,7 @@ import { ParachuteHud, ParachuteScreen } from "./parachute.tsx";
 import { SnoozedScreen } from "./snooze.tsx";
 import { SourceList } from "./sources.tsx";
 import { StatsScreen } from "./stats.tsx";
+import { YouScreen } from "./you.tsx";
 import "./styles.css";
 
 // inside zapzero.app: no title bar, so the top bar leaves room for the window buttons and drags the window
@@ -34,7 +35,7 @@ const root = createRootRoute({ component: Shell });
 const index = createRoute({
 	getParentRoute: () => root,
 	path: "/",
-	component: () => <Navigate to="/agenda" />,
+	component: () => <Navigate to="/c/$cat" params={{ cat: "urgente" }} replace />,
 });
 const category = createRoute({
 	getParentRoute: () => root,
@@ -123,6 +124,8 @@ const adiados = createRoute({
 	component: SnoozedScreen,
 });
 
+const voce = createRoute({ getParentRoute: () => root, path: "/voce", component: YouScreen });
+
 const extensao = createRoute({
 	getParentRoute: () => root,
 	path: "/extensao",
@@ -147,6 +150,7 @@ const router = createRouter({
 		done,
 		adiados,
 		extensao,
+		voce,
 	]),
 	history: createHashHistory(),
 });

@@ -29,8 +29,14 @@ export function whenParts(start: string, now = new Date()) {
 	return { day: rel ? `${rel}, ${day}` : day, time };
 }
 
-/** wide: above a list + review pane, which span the whole width; otherwise the screens' reading column */
-export function MissedBlock({ wide }: { wide: boolean }) {
+/** className: where it sits (default: the screens' reading column). compact: one line per meeting (the Caixa's overview) */
+export function MissedBlock({
+	className = `${COLUMN} pt-4`,
+	compact = false,
+}: {
+	className?: string;
+	compact?: boolean;
+}) {
 	const inbox = useInbox();
 	const go = useOpenChat();
 	const qc = useQueryClient();
@@ -74,12 +80,19 @@ export function MissedBlock({ wide }: { wide: boolean }) {
 	if (!list.length && !warn.length) return null;
 	const shown = all ? list : list.slice(0, 3);
 	return (
-		<div className={clsx("shrink-0 pt-4", wide ? "px-5" : COLUMN)}>
+		<div className={clsx("shrink-0", className)}>
 			<section
 				aria-label={t("Confirmados sem evento na agenda")}
-				className="rounded-2xl bg-hot-soft p-4"
+				className={clsx("rounded-2xl bg-hot-soft", compact ? "px-5 pt-4 pb-2" : "p-4")}
 			>
-				{list.length > 0 && (
+				{list.length > 0 && compact && (
+					<h3 className="text-[15px] font-semibold">
+						{list.length === 1
+							? t("1 combinado ainda sem evento")
+							: tf("{n} combinados ainda sem evento", { n: list.length })}
+					</h3>
+				)}
+				{list.length > 0 && !compact && (
 					<div className="flex items-baseline gap-3">
 						<span className="display text-[34px] leading-none text-caju tabular-nums">
 							{list.length}
@@ -100,9 +113,15 @@ export function MissedBlock({ wide }: { wide: boolean }) {
 					</p>
 				))}
 				{list.length > 0 && (
-					<ul className="mt-3 grid gap-2">
+					<ul className={compact ? "mt-1 divide-y divide-caju/20" : "mt-3 grid gap-2"}>
 						{shown.map((p) => (
-							<Missed key={p.msg} p={p} calendar={inbox.data?.calendar ?? false} go={go} />
+							<Missed
+								key={p.msg}
+								p={p}
+								calendar={inbox.data?.calendar ?? false}
+								go={go}
+								compact={compact}
+							/>
 						))}
 					</ul>
 				)}
@@ -120,7 +139,17 @@ export function MissedBlock({ wide }: { wide: boolean }) {
 	);
 }
 
-function Missed({ p, calendar, go }: { p: M; calendar: boolean; go: (pk: number) => void }) {
+function Missed({
+	p,
+	calendar,
+	go,
+	compact,
+}: {
+	p: M;
+	calendar: boolean;
+	go: (pk: number) => void;
+	compact: boolean;
+}) {
 	const qc = useQueryClient();
 	const act = useMutation({
 		mutationFn: (action: "accept" | "dismiss" | "known") =>
@@ -130,21 +159,82 @@ function Missed({ p, calendar, go }: { p: M; calendar: boolean; go: (pk: number)
 	const w = whenParts(p.start ?? "");
 	const invite = p.primary ? [p.primary] : p.emails;
 	const busy = act.isPending || p.status === "booking";
+	const status =
+		p.status === "booking" ? (
+			<span className="inline-flex items-center gap-1 text-accent">
+				<Loader2 className="size-3 animate-spin" /> {t("seu Claude está criando o evento…")}
+			</span>
+		) : p.status === "error" ? (
+			<span className="text-hot">{tf("não deu: {r}", { r: p.result ?? "" })}</span>
+		) : null;
+	// the row opens its chat on click, Enter or O (see MissedBlock); its buttons do their own thing
+	const row = {
+		"data-missed-pk": p.pk,
+		tabIndex: 0,
+		"aria-keyshortcuts": "Enter O",
+		title: t("Abrir a conversa no WhatsApp"),
+		onClick: (e: React.MouseEvent) =>
+			!(e.target as HTMLElement).closest("button, a, input") && go(p.pk),
+		onKeyDown: (e: React.KeyboardEvent) => {
+			if (e.key === "Enter" && e.target === e.currentTarget) {
+				e.preventDefault();
+				go(p.pk);
+			}
+		},
+	};
+	if (compact)
+		return (
+			<li
+				{...row}
+				className="-mx-2 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2.5 outline-none ring-caju focus-visible:ring-2"
+			>
+				<span className="w-[118px] shrink-0 text-[12.5px] font-medium whitespace-nowrap text-hot tabular-nums">
+					{w.day}, {w.time}
+				</span>
+				<span className="min-w-0 flex-1 basis-40">
+					<span className="block truncate text-[13.5px]">
+						{p.name} <span className="text-muted">· {p.title}</span>
+					</span>
+					{status && <span className="block text-[11px]">{status}</span>}
+				</span>
+				<span className="flex items-center gap-1">
+					<button
+						type="button"
+						disabled={busy || !calendar}
+						title={
+							calendar
+								? undefined
+								: t("Precisa do Claude Code instalado, com um conector de calendário.")
+						}
+						onClick={() => act.mutate("accept")}
+						className="h-8 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-accent-ink hover:brightness-110 disabled:opacity-50"
+					>
+						{t("Criar evento")}
+					</button>
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => act.mutate("known")}
+						className="h-8 rounded-lg px-2 text-[12.5px] text-muted hover:bg-panel hover:text-ink disabled:opacity-50"
+					>
+						{t("Já está")}
+					</button>
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => act.mutate("dismiss")}
+						title={t("Não é compromisso")}
+						className="h-8 rounded-lg px-2 text-[12.5px] text-muted hover:bg-panel hover:text-ink disabled:opacity-50"
+					>
+						{t("Descartar")}
+					</button>
+				</span>
+			</li>
+		);
 	return (
 		// the whole row opens the chat (its buttons do their own thing); O and Enter when it has the focus
 		<li
-			data-missed-pk={p.pk}
-			// biome-ignore lint/a11y/noNoninteractiveTabindex: the row opens its chat; its buttons stay real buttons, so it can't be one
-			tabIndex={0}
-			aria-keyshortcuts="Enter O"
-			title={t("Abrir a conversa no WhatsApp")}
-			onClick={(e) => !(e.target as HTMLElement).closest("button, a, input") && go(p.pk)}
-			onKeyDown={(e) => {
-				if (e.key === "Enter" && e.target === e.currentTarget) {
-					e.preventDefault();
-					go(p.pk);
-				}
-			}}
+			{...row}
 			className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-panel px-4 py-3 shadow-[0_1px_0_var(--line)] outline-none transition-shadow hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--caju)_50%,transparent)] ring-caju focus-visible:ring-2 has-focus-visible:ring-2"
 		>
 			<div className="min-w-[104px] shrink-0">
@@ -164,17 +254,11 @@ function Missed({ p, calendar, go }: { p: M; calendar: boolean; go: (pk: number)
 					{p.mine ? t("Você") : p.name}: <q className="italic">{p.text}</q>
 				</div>
 				<div className="mt-1 text-[11px] text-faint">
-					{p.status === "booking" ? (
-						<span className="inline-flex items-center gap-1 text-accent">
-							<Loader2 className="size-3 animate-spin" /> {t("seu Claude está criando o evento…")}
-						</span>
-					) : p.status === "error" ? (
-						<span className="text-hot">{tf("não deu: {r}", { r: p.result ?? "" })}</span>
-					) : invite.length ? (
-						tf("convida {e}", { e: invite.join(", ") })
-					) : (
-						t("só na sua agenda, sem convidados")
-					)}
+					{status
+						? status
+						: invite.length
+							? tf("convida {e}", { e: invite.join(", ") })
+							: t("só na sua agenda, sem convidados")}
 				</div>
 			</div>
 			<div className="flex flex-wrap items-center gap-1.5">

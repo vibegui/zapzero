@@ -5,35 +5,24 @@ import {
 	AlarmClock,
 	Archive,
 	ArrowLeft,
-	BookUser,
-	Bot,
 	CalendarDays,
-	CalendarX,
-	ChartLine,
 	Check,
 	CheckCheck,
-	ChevronDown,
+	ChevronRight,
 	ChevronsUpDown,
-	Clock3,
-	Copy,
-	Ellipsis,
 	ExternalLink,
-	Flame,
 	Hourglass,
 	Inbox as InboxIcon,
 	Loader2,
 	Mail,
+	Menu,
 	MessageCircle,
 	MessagesSquare,
 	Newspaper,
-	Plug,
-	Puzzle,
-	RefreshCw,
 	Scale,
+	Search as SearchIcon,
 	SkipForward,
-	SlidersHorizontal,
 	Sparkles,
-	Tag,
 	Undo2,
 	UserRound,
 	Users,
@@ -64,30 +53,21 @@ import { LinkedInLookup } from "./extension.tsx";
 import { lang, locale, setLang, t, tf, tReason } from "./i18n.ts";
 import logo from "./logo.svg";
 import { MissedBlock } from "./missed.tsx";
+import {
+	CAIXA,
+	caixaFirst,
+	caixaTotal,
+	countOf,
+	isCaixa,
+	Meter,
+	Overview,
+	useClosedToday,
+	ZeroState,
+} from "./overview.tsx";
 import parachute from "./parachute.png";
+import { perf } from "./perf.ts";
 import { SnoozeMenu, snoozeWhen } from "./snooze.tsx";
-import { PerfStrip, usePerfHeadline, WaitingGrid } from "./stats.tsx";
-
-const ICONS: Record<CategoryId, typeof Flame> = {
-	urgente: Flame,
-	semana: CalendarDays,
-	antigas: Clock3,
-	acompanhar: Hourglass,
-	grupos: Users,
-	limpeza: Archive,
-	outras: Archive, // not in the menu: only search reaches it
-};
-
-/** Sidebar labels: one line each at the sidebar's width (the full label is the hover title and the list's header) */
-const SHORT: Record<CategoryId, string> = {
-	urgente: "Urgente",
-	semana: "Esta semana",
-	antigas: "Mais antigas",
-	acompanhar: "Esperando",
-	grupos: "Grupos",
-	limpeza: "Limpeza",
-	outras: "Fora da caixa",
-};
+import { Spark, useStats, WaitingGrid } from "./stats.tsx";
 
 // WhatsApp opens only on the owner's click (a row, a search hit, Abrir), O, an agent's show, or the next chat
 // after an archive the owner confirmed (archiving is their action: the review goes on). Never on J/K, focus, reload
@@ -128,9 +108,39 @@ const useNarrow = () =>
 
 // ---- shell ---------------------------------------------------------------------------------
 
+/** list screens: the list and its detail column span the whole width */
+const LIST_PATH = /^\/c\/|^\/a\/|^\/decisoes/;
+
+/** The screen's name: the window title, the main landmark and the narrow top bar. An agent reads it there. */
+function screenTitle(path: string, inbox?: Inbox) {
+	const cat = path.match(/^\/c\/(\w+)/)?.[1];
+	const caixa = CAIXA.find((c) => c.id === cat);
+	if (caixa) return `${t("Caixa")} · ${t(caixa.short)}`;
+	const area = path.match(/^\/a\/([\w-]+)/)?.[1];
+	if (area) return t(inbox?.areas.find((a) => a.id === area)?.label ?? area);
+	const src = SOURCES.find((x) => path === `/s/${x.id}`);
+	if (src) return src.name;
+	return t(TITLES.find(([re]) => re.test(path))?.[1] ?? "zapzero");
+}
+const TITLES: [RegExp, string][] = [
+	[/^\/c\/acompanhar/, "Esperando eles"],
+	[/^\/c\/outras/, "Fora da caixa"],
+	[/^\/decisoes/, "Decisões"],
+	[/^\/agenda/, "Agenda"],
+	[/^\/adiados/, "Adiados"],
+	[/^\/grupos/, "Resumos dos grupos"],
+	[/^\/contatos/, "Pessoas"],
+	[/^\/feitas/, "Feitas"],
+	[/^\/desempenho/, "Desempenho"],
+	[/^\/sessao/, "Parachute"],
+	[/^\/voce/, "Você"],
+	[/^\/voz/, "Seu perfil"],
+	[/^\/extensao/, "Extensão do navegador"],
+];
+
 export function Shell() {
 	const inbox = useInbox();
-	// narrow window: the left menu (categories, areas, the other screens) is a drawer behind "Filtros"
+	// narrow window: the sidebar is a drawer behind "Menu"
 	const [menu, setMenu] = useState(false);
 	const path = useRouterState({ select: (s) => s.location.pathname });
 	// an agent asked to show a chat (POST /api/copilot): go there
@@ -157,6 +167,8 @@ export function Shell() {
 	// before any child renders, so the first paint is already in the right language
 	setLang(inbox.data?.lang ?? "pt");
 	document.documentElement.lang = lang() === "en" ? "en" : "pt-BR";
+	const title = screenTitle(path, inbox.data);
+	document.title = `zapzero · ${title}`;
 	if (!TOKEN)
 		return (
 			<Blank title={t("Falta o token")}>
@@ -172,10 +184,19 @@ export function Shell() {
 					: t("O Mac está desligado ou fora do tailnet.")}
 			</Blank>
 		);
+	const source = /^\/s\//.test(path);
 	return (
 		<div className="flex h-full min-h-0">
 			<Sidebar inbox={inbox.data} open={menu} close={() => setMenu(false)} />
-			<main className="flex min-w-0 flex-1 flex-col">
+			{menu && (
+				<button
+					type="button"
+					aria-label={t("Fechar o menu")}
+					onClick={() => setMenu(false)}
+					className="fixed inset-0 z-30 bg-ink/30 md:hidden"
+				/>
+			)}
+			<main aria-label={title} className="flex min-w-0 flex-1 flex-col">
 				<div
 					data-tauri-drag-region
 					className="flex items-center gap-2 border-b border-line px-3 py-2 in-[.app]:pl-20 md:hidden"
@@ -183,26 +204,25 @@ export function Shell() {
 					<button
 						type="button"
 						onClick={() => setMenu(true)}
-						className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted hover:bg-sunken hover:text-ink"
+						aria-label={t("Abrir o menu")}
+						className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink"
 					>
-						<SlidersHorizontal className="size-4" /> {t("Filtros")}
+						<Menu className="size-5" />
 					</button>
+					<span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</span>
 					<SourceSwitch compact />
 				</div>
-				{/* above every list: a meeting the owner confirmed with no calendar event is the one thing not to miss */}
-				{/* list screens (list + review pane) span the whole width, and so does the block there */}
-				<MissedBlock wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />
-				{/* reply performance, always in sight; Desempenho itself shows it bigger */}
-				{path !== "/desempenho" && <PerfStrip wide={/^\/(c|a|s)\/|^\/decisoes/.test(path)} />}
-				{/* who is waiting, by the day they last wrote: right under the strip, same width */}
-				{path !== "/desempenho" && (
+				{/* a meeting the owner confirmed with no calendar event: on top of every screen but the lists, whose
+				    detail column shows it before anything else */}
+				{!LIST_PATH.test(path) && <MissedBlock className={source ? "px-5 pt-4" : undefined} />}
+				{/* who is waiting in this source, by the day they last wrote (the Caixa has it in its overview) */}
+				{source && (
 					<WaitingGrid
 						source={path.match(/^\/s\/(deco|gmail)$/)?.[1] ?? "wa"}
-						className={clsx("pt-2", /^\/(c|a|s)\/|^\/decisoes/.test(path) ? "px-5" : COLUMN)}
+						className="px-5 pt-2"
 					/>
 				)}
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
-				{INBOX_PATH.test(path) && <InboxTabs inbox={inbox.data} />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
 				</div>
@@ -254,19 +274,18 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 				className={clsx(
 					"group flex w-full items-center text-left transition-colors",
 					compact
-						? "gap-1.5 rounded-lg px-2 py-1 hover:bg-sunken"
+						? "gap-1.5 rounded-md px-1.5 py-1 hover:bg-panel"
 						: "gap-3 rounded-xl p-2 hover:bg-panel",
 					openMenu && !compact && "bg-panel shadow-sm",
 				)}
 			>
-				<span
-					className={clsx(
-						"grid shrink-0 place-items-center bg-accent text-accent-ink",
-						compact ? "size-6 rounded-md" : "size-10 rounded-xl",
-					)}
-				>
-					<cur.Icon className={compact ? "size-3.5" : "size-5"} />
-				</span>
+				{compact ? (
+					<cur.Icon className="size-3.5 shrink-0 text-muted" />
+				) : (
+					<span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink">
+						<cur.Icon className="size-5" />
+					</span>
+				)}
 				<span className={clsx("min-w-0 leading-tight", !compact && "flex-1")}>
 					{!compact && (
 						<span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium tracking-wide text-faint">
@@ -276,8 +295,10 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 					)}
 					<span
 						className={clsx(
-							"truncate font-semibold tracking-tight text-ink",
-							compact ? "text-sm" : "block text-[17px]",
+							"truncate tracking-tight",
+							compact
+								? "text-[12.5px] text-muted group-hover:text-ink"
+								: "block text-[17px] font-semibold text-ink",
 						)}
 					>
 						{cur.name}
@@ -293,7 +314,10 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 			{openMenu && (
 				<div
 					role="menu"
-					className="absolute top-full left-0 z-50 mt-1.5 w-60 rounded-xl border border-line bg-panel p-1.5 shadow-lg"
+					className={clsx(
+						"absolute top-full z-50 mt-1.5 w-60 rounded-xl border border-line bg-panel p-1.5 shadow-lg",
+						compact ? "right-0" : "left-0",
+					)}
 				>
 					<div className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium text-faint">
 						{t("Qual caixa o zapzero controla")}
@@ -341,23 +365,35 @@ function Blank({ title, children }: { title: string; children: ReactNode }) {
 	);
 }
 
+/**
+ * Trilho: three verbs, eight rows. Responder (what needs you), Acompanhar (what comes back), Consultar (what is
+ * done or known). Then Parachute, the reply rate and Você. Every row is a stable route `panel {screen}` opens.
+ */
 function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: () => void }) {
 	const path = useRouterState({ select: (s) => s.location.pathname });
-	const urgent = inbox?.categories.find((c) => c.id === "urgente")?.items.length ?? 0;
+	const total = caixaTotal(inbox);
+	const semEvento = inbox?.semEvento.length ?? 0;
+	const proposed = inbox ? agendaList(inbox).filter((p) => p.status === "pending").length : 0;
+	const closed = useClosedToday().length;
+	const n = (x: number) => <span className="text-[12px] tabular-nums text-faint">{x || ""}</span>;
 	return (
 		// biome-ignore lint/a11y/useKeyWithClickEvents: picking a link (keyboard or mouse) closes the drawer
-		<nav
+		<aside
+			aria-label={t("Menu do zapzero")}
 			onClick={(e) => (e.target as HTMLElement).closest("a") && close()}
 			className={clsx(
-				"w-60 shrink-0 flex-col border-r border-line bg-sunken md:flex",
+				"w-60 shrink-0 flex-col bg-sunken md:flex",
 				open ? "fixed inset-y-0 left-0 z-40 flex shadow-xl" : "hidden",
 			)}
 		>
 			<div
 				data-tauri-drag-region
-				className="flex items-center gap-1 px-2 pt-3 pb-2 in-[.app]:pt-10"
+				className="flex items-center gap-2 px-4 pt-4 pb-1 in-[.app]:pt-10"
 			>
-				<SourceSwitch />
+				<img src={logo} alt="" className="size-7" />
+				<span className="text-[15px] font-semibold tracking-tight">zapzero</span>
+				<span className="ml-auto" />
+				<SourceSwitch compact />
 				{open && (
 					<button
 						type="button"
@@ -369,303 +405,230 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					</button>
 				)}
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
+			<nav
+				aria-label={t("Telas")}
+				className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3 pb-3"
+			>
 				<Search inbox={inbox} />
-				{(inbox?.semEvento.length ?? 0) > 0 && (
-					<Link
+				<NavGroup label="Responder">
+					<NavRow
+						to="/c/$cat"
+						params={{ cat: caixaFirst(inbox) }}
+						on={/^\/c\/(urgente|semana|antigas|grupos|limpeza)/.test(path)}
+						Icon={InboxIcon}
+						label="Caixa"
+						end={
+							inbox && total === 0 ? (
+								<Check className="size-4 text-accent" aria-label={t("zerada")} />
+							) : (
+								n(total)
+							)
+						}
+					/>
+					<NavRow
+						to="/decisoes"
+						on={path === "/decisoes"}
+						Icon={Scale}
+						label="Decisões"
+						end={n(inbox ? viewItems(inbox, { kind: "dec" }).items.length : 0)}
+					/>
+					<NavRow
 						to="/agenda"
-						className="mb-1 flex items-center gap-2 rounded-xl bg-hot-soft px-2.5 py-2.5 text-[13px] font-medium text-ink hover:brightness-95"
-					>
-						<CalendarX className="size-4 shrink-0 text-caju" />
-						<span className="flex-1 whitespace-nowrap">{t("Sem evento na agenda")}</span>
-						<span className="display grid h-6 min-w-6 place-items-center rounded-full bg-caju px-1.5 text-[15px] text-white tabular-nums">
-							{inbox?.semEvento.length}
-						</span>
-					</Link>
-				)}
-				{/* one entry for everything that needs you: the lists, Decisões and Pendências are tabs inside it */}
+						on={path === "/agenda"}
+						Icon={CalendarDays}
+						hot={semEvento > 0}
+						label="Agenda"
+						title={t("Combinados sem evento e compromissos achados nas conversas")}
+						end={
+							semEvento > 0 ? (
+								<span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-caju px-1 text-[11px] font-semibold text-white tabular-nums">
+									{semEvento}
+									<span className="sr-only"> {t("sem evento")}</span>
+								</span>
+							) : (
+								n(proposed)
+							)
+						}
+					/>
+				</NavGroup>
+				<NavGroup label="Acompanhar">
+					<NavRow
+						to="/adiados"
+						on={path === "/adiados"}
+						Icon={AlarmClock}
+						label="Adiados"
+						title={t("Adiados: voltam na hora marcada ou com mensagem nova")}
+						end={n(inbox?.snoozed.length ?? 0)}
+					/>
+					<NavRow
+						to="/c/$cat"
+						params={{ cat: "acompanhar" }}
+						on={path === "/c/acompanhar"}
+						Icon={Hourglass}
+						label="Esperando eles"
+						title={t("Você respondeu e espera a outra pessoa")}
+						end={n(countOf(inbox, "acompanhar"))}
+					/>
+					<NavRow
+						to="/grupos"
+						on={path === "/grupos"}
+						Icon={Newspaper}
+						label="Resumos dos grupos"
+					/>
+				</NavGroup>
+				<NavGroup label="Consultar">
+					<NavRow to="/contatos" on={path === "/contatos"} Icon={Users} label="Pessoas" />
+					<NavRow
+						to="/feitas"
+						on={path === "/feitas"}
+						Icon={CheckCheck}
+						label="Feitas"
+						end={
+							closed > 0 && (
+								<span className="text-[12px] tabular-nums text-faint">
+									{tf("{n} hoje", { n: closed })}
+								</span>
+							)
+						}
+					/>
+				</NavGroup>
+			</nav>
+			<div className="space-y-1.5 px-3 pb-3">
+				<ParachuteRow on={path === "/sessao"} />
+				<PerfCard />
 				<Link
-					to="/c/$cat"
-					params={{ cat: "urgente" }}
+					to="/voce"
+					aria-current={path === "/voce" ? "page" : undefined}
 					className={clsx(
-						"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-panel hover:text-ink",
-						INBOX_PATH.test(path) ? "bg-panel text-ink shadow-sm" : "text-muted",
+						"flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-panel",
+						path === "/voce" && "bg-panel shadow-sm",
 					)}
 				>
-					<InboxIcon className={clsx("size-4", urgent > 0 && "text-hot")} />
-					<span className="flex-1 whitespace-nowrap">{t("Caixa")}</span>
-					<span className="text-xs tabular-nums text-faint">{urgent || ""}</span>
-				</Link>
-				<Link
-					to="/adiados"
-					title={t("Adiados: voltam na hora marcada ou com mensagem nova")}
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<AlarmClock className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Adiados")}</span>
-					<span className="text-xs tabular-nums text-faint">{inbox?.snoozed.length || ""}</span>
-				</Link>
-			</div>
-			<More inbox={inbox} />
-		</nav>
-	);
-}
-
-/** The inbox's screens: the lists (Urgente first), then the two views across them */
-const INBOX_PATH = /^\/c\/|^\/decisoes|^\/agenda/;
-
-/** Tabs above the inbox: each list, Decisões and Pendências, with their counts */
-function InboxTabs({ inbox }: { inbox?: Inbox }) {
-	const tab =
-		"flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] text-muted hover:bg-sunken hover:text-ink";
-	const on = { className: "!bg-sunken !text-ink" };
-	const n = (x: number) => <span className="text-xs tabular-nums text-faint">{x || ""}</span>;
-	return (
-		<nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 py-2">
-			{inbox?.categories
-				.filter((c) => c.id !== "outras")
-				.map((c) => {
-					const Icon = ICONS[c.id];
-					return (
-						<Link
-							key={c.id}
-							to="/c/$cat"
-							params={{ cat: c.id }}
-							title={t(c.label)}
-							className={tab}
-							activeProps={on}
-						>
-							<Icon
-								className={clsx("size-3.5", c.id === "urgente" && c.items.length > 0 && "text-hot")}
-							/>
-							<span className="whitespace-nowrap">{t(SHORT[c.id])}</span>
-							{n(c.items.length)}
-						</Link>
-					);
-				})}
-			<span className="mx-1 my-1 border-l border-line" />
-			<Link
-				to="/decisoes"
-				title={t("Conversas de Urgente, Esta semana e Mais antigas com uma decisão sua pendente")}
-				className={tab}
-				activeProps={on}
-			>
-				<Scale className="size-3.5" />
-				<span className="whitespace-nowrap">{t("Decisões")}</span>
-				{n(inbox ? viewItems(inbox, { kind: "dec" }).items.length : 0)}
-			</Link>
-			<Link
-				to="/agenda"
-				title={t("Compromissos achados nas conversas, para marcar ou descartar")}
-				className={tab}
-				activeProps={on}
-			>
-				<CalendarDays className="size-3.5" />
-				<span className="whitespace-nowrap">{t("Pendências")}</span>
-				{n(inbox ? agendaList(inbox).filter((p) => p.status === "pending").length : 0)}
-			</Link>
-		</nav>
-	);
-}
-
-/** Mais: every other screen, the tags, the refresh, the AI cost and the agent's note, behind one button */
-function More({ inbox }: { inbox?: Inbox }) {
-	const [show, setShow] = useState(false);
-	const qc = useQueryClient();
-	const refresh = useMutation({
-		mutationFn: api.refresh,
-		onSuccess: () => setTimeout(() => qc.invalidateQueries({ queryKey: ["inbox"] }), 1500),
-	});
-	const perf = usePerfHeadline();
-	const cost = inbox?.spend24h.reduce((s, x) => s + x.cost, 0) ?? 0;
-	const dot = inbox?.voice.state === "suggested" || !!inbox?.learned;
-	const item =
-		"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-sunken hover:text-ink";
-	const on = { className: "!bg-sunken !text-ink" };
-	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: focus leaving the menu, or a link picked in it, closes it
-		// biome-ignore lint/a11y/useKeyWithClickEvents: a link picked by keyboard fires click too
-		<div
-			className="relative border-t border-line p-2"
-			onBlur={(e) => {
-				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setShow(false);
-			}}
-			onClick={(e) => (e.target as HTMLElement).closest("a") && setShow(false)}
-		>
-			{show && (
-				<div className="absolute bottom-full left-2 z-50 mb-1 max-h-[80vh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-lg">
-					<Link
-						to="/desempenho"
-						title={t("contatos respondidos em 24 h")}
-						className={item}
-						activeProps={on}
-					>
-						<ChartLine className="size-4" />
-						<span className="flex-1 whitespace-nowrap">{t("Desempenho")}</span>
-						{perf && (
-							<span className="display text-[17px] leading-none text-accent tabular-nums">
-								{perf}
-							</span>
-						)}
-					</Link>
-					<Link to="/grupos" className={item} activeProps={on}>
-						<Newspaper className="size-4" />
-						<span>{t("Resumos")}</span>
-					</Link>
-					<Link to="/contatos" className={item} activeProps={on}>
-						<BookUser className="size-4" />
-						<span>{t("Contatos")}</span>
-					</Link>
-					<Link to="/feitas" className={item} activeProps={on}>
-						<CheckCheck className="size-4" />
-						<span>{t("Feitas")}</span>
-					</Link>
-					<Link to="/voz" className={item} activeProps={on}>
+					<span className="grid size-7 shrink-0 place-items-center rounded-full bg-jaca text-jaca-ink">
 						<UserRound className="size-4" />
-						<span className="flex-1">{t("Seu perfil")}</span>
-						{dot && <span className="size-2 rounded-full bg-accent" />}
-					</Link>
-					<Link to="/extensao" className={item} activeProps={on}>
-						<Puzzle className="size-4" />
-						<span className="whitespace-nowrap">{t("Extensão do navegador")}</span>
-					</Link>
-					<Link to="/sessao" className={item} activeProps={on}>
-						<img src={parachute} alt="" className="size-4" />
-						<span>Parachute</span>
-					</Link>
-					<Tags inbox={inbox} />
-					<div className="mt-1.5 space-y-2 border-t border-line px-3 pt-2.5 pb-1.5 text-xs text-faint">
-						<ConnectClaude />
-						<div className="flex items-center justify-between">
-							<span>
-								{inbox?.refreshing
-									? t("atualizando…")
-									: inbox?.snapshotAt
-										? tf("lido há {t}", { t: ago(inbox.snapshotAt) })
-										: t("sem leitura")}
-							</span>
-							<button
-								type="button"
-								title={t("Ler o WhatsApp de novo")}
-								onClick={() => refresh.mutate()}
-								className="rounded p-1 hover:bg-sunken hover:text-ink"
-							>
-								<RefreshCw
-									className={clsx(
-										"size-3.5",
-										(inbox?.refreshing || refresh.isPending) && "animate-spin",
-									)}
-								/>
-							</button>
-						</div>
-						{inbox?.last && !inbox.last.ok && (
-							<div className="text-hot">{inbox.last.log.at(-1)}</div>
-						)}
-						<div>
-							{t("IA nas últimas 24 h:")} ${cost.toFixed(3)}
-						</div>
-					</div>
-					<SkydiveNotice />
-				</div>
-			)}
-			<button
-				type="button"
-				aria-haspopup="menu"
-				aria-expanded={show}
-				onClick={() => setShow((v) => !v)}
-				className={clsx(
-					"flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink",
-					show && "bg-panel text-ink",
-				)}
-			>
-				<Ellipsis className="size-4" />
-				<span className="flex-1 text-left">{t("Mais")}</span>
-				{dot && <span className="size-2 rounded-full bg-accent" />}
-			</button>
-		</div>
-	);
-}
-
-/** "Para o agente Skydive": plain text an agent reads off the screen (OCR or accessibility). Paths, never the token. */
-function SkydiveNotice() {
-	const [done, setDone] = useState(false);
-	const n = useQuery({
-		queryKey: ["skydive", lang()],
-		queryFn: () => fetch(`skydive.json?lang=${lang()}`).then((r) => r.json() as Promise<Notice>),
-		staleTime: Number.POSITIVE_INFINITY,
-	}).data;
-	if (!n) return null;
-	// closed: two plain lines an agent reads off the screen; open: the whole notice
-	return (
-		<details className="group border-t border-line px-4 py-2.5 text-[11px] leading-snug text-muted">
-			<summary className="flex cursor-pointer list-none items-start gap-1.5 select-text">
-				<Bot className="mt-px size-3.5 shrink-0 text-accent" />
-				<span className="flex-1 [overflow-wrap:anywhere]">
-					<span className="text-ink">{t("Agente Skydive")}:</span> {n.url}
-					<span className="group-open:hidden">
-						{" · "}
-						{t("instruções em")} /skydive.txt
 					</span>
-				</span>
-				<ChevronDown className="mt-px size-3.5 shrink-0 text-faint group-open:rotate-180" />
-			</summary>
-			<div className="mt-2 space-y-1.5 select-text">
-				<p className="[overflow-wrap:anywhere]">{n.auth}</p>
-				<pre className="overflow-x-auto rounded-md bg-panel px-2 py-1.5 font-mono text-[10px] text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">
-					{n.config}
-				</pre>
-				<p className="[overflow-wrap:anywhere]">{n.cli}</p>
-				<p>{n.can}</p>
-				<button
-					type="button"
-					onClick={() =>
-						navigator.clipboard
-							.writeText([n.title, n.url, n.auth, n.config, n.cli, n.can].join("\n"))
-							.then(() => {
-								setDone(true);
-								setTimeout(() => setDone(false), 2500);
-							})
-					}
-					className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-ink hover:brightness-110"
-				>
-					<Copy className="size-3" />
-					{done ? t("Copiado") : t("Copiar instruções")}
-				</button>
+					<span className="min-w-0 flex-1 leading-tight">
+						<span className="block text-[13px] font-medium">{t("Você")}</span>
+						<span className="block truncate text-[11.5px] text-muted">
+							{t("perfil, extensão, ajustes")}
+						</span>
+					</span>
+					{(inbox?.voice.state === "suggested" || !!inbox?.learned) && (
+						<span className="size-2 rounded-full bg-accent" title={t("novo")} />
+					)}
+					<ChevronRight className="size-4 shrink-0 text-faint" />
+				</Link>
 			</div>
-		</details>
+		</aside>
 	);
 }
-type Notice = {
-	title: string;
-	url: string;
-	auth: string;
-	config: string;
-	cli: string;
-	can: string;
-};
 
-/** Copies a prompt for the owner's Claude: read llms.txt and install the skill. No token, nothing to run. */
-function ConnectClaude() {
-	const [done, setDone] = useState(false);
-	const cmd = t(
-		'Conecte o zapzero ao meu Claude Code: leia https://zapzero.dev/llms.txt e siga a seção "Connect your Claude". Sem internet, o mesmo arquivo está em http://127.0.0.1:8810/llms.txt.',
-	);
+function NavGroup({ label, children }: { label: string; children: ReactNode }) {
+	const id = `nav-${label}`;
 	return (
-		<button
-			type="button"
-			title={t("Copia um pedido para o seu Claude. Cole no Claude Code.")}
-			onClick={() =>
-				navigator.clipboard.writeText(cmd).then(() => {
-					setDone(true);
-					setTimeout(() => setDone(false), 2500);
-				})
-			}
-			className="-mx-2 flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left hover:bg-panel hover:text-ink"
+		<section aria-labelledby={id} className="mt-4 flex flex-col gap-px">
+			<h2 id={id} className="mb-1 px-2 text-[12px] font-medium text-muted">
+				{t(label)}
+			</h2>
+			{children}
+		</section>
+	);
+}
+
+function NavRow({
+	to,
+	params,
+	on,
+	Icon,
+	label,
+	end,
+	hot,
+	title,
+}: {
+	to: "/c/$cat" | "/decisoes" | "/agenda" | "/adiados" | "/grupos" | "/contatos" | "/feitas";
+	params?: { cat: CategoryId };
+	on: boolean;
+	Icon: typeof Scale;
+	label: string;
+	end?: ReactNode;
+	/** caju: something here needs the owner before anything else */
+	hot?: boolean;
+	title?: string;
+}) {
+	return (
+		<Link
+			to={to}
+			params={params as never}
+			title={title}
+			aria-current={on ? "page" : undefined}
+			className={clsx(
+				"flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] transition-colors",
+				on
+					? "bg-panel font-medium text-ink shadow-sm"
+					: "text-muted hover:bg-panel/60 hover:text-ink",
+				hot && !on && "text-ink",
+			)}
 		>
-			<Plug className="size-3.5" />
-			{done ? t("Copiado: cole no Claude Code") : t("Conectar ao Claude")}
-		</button>
+			<Icon className={clsx("size-4 shrink-0", hot ? "text-caju" : on && "text-accent")} />
+			<span className="min-w-0 flex-1 truncate">{t(label)}</span>
+			{end}
+		</Link>
+	);
+}
+
+/** Parachute in sight: the Skydive session companion, with a dot while a session runs */
+function ParachuteRow({ on }: { on: boolean }) {
+	const q = useQuery({
+		queryKey: ["parachute"],
+		queryFn: api.parachute,
+		refetchInterval: 15_000,
+		enabled: !!TOKEN,
+	});
+	const running = !!q.data?.running;
+	return (
+		<Link
+			to="/sessao"
+			aria-current={on ? "page" : undefined}
+			title={t("Parachute: sua sessão com o Skydive")}
+			className={clsx(
+				"flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] transition-colors",
+				on
+					? "bg-panel font-medium text-ink shadow-sm"
+					: "text-muted hover:bg-panel/60 hover:text-ink",
+			)}
+		>
+			<img src={parachute} alt="" className="size-4 shrink-0" />
+			<span className="flex-1">Parachute</span>
+			<span className="flex items-center gap-1.5 text-[11.5px] text-faint">
+				{running && <span className="size-1.5 rounded-full bg-accent" />}
+				{running ? t("sessão ativa") : "Skydive"}
+			</span>
+		</Link>
+	);
+}
+
+/** The reply rate, small, where the eye rests; the whole Desempenho one click away */
+function PerfCard() {
+	const s = useStats().data;
+	const p = s && perf(s);
+	if (!p?.weeks.length || p.r24.v == null) return null;
+	const v = `${Math.round(p.r24.v)}%`;
+	return (
+		<Link
+			to="/desempenho"
+			aria-label={tf("Desempenho: {v} dos contatos respondidos em 24 h", { v })}
+			className="perf-card block rounded-xl px-3.5 pt-3 pb-1.5"
+		>
+			<span className="flex items-baseline gap-2">
+				<span className="display text-[30px] leading-none text-lime tabular-nums">{v}</span>
+				<span className="text-[11.5px] leading-tight text-cream/75">
+					{t("respondidos em 24 h")}
+				</span>
+			</span>
+			<span className="block [&_svg]:mt-1.5 [&_svg]:h-6">
+				<Spark values={p.r24.spark} hot={false} />
+			</span>
+		</Link>
 	);
 }
 
@@ -690,36 +653,42 @@ function Search({ inbox }: { inbox?: Inbox }) {
 			.slice(0, 20);
 	}, [q, inbox]);
 	return (
-		<div className="mb-2 px-1">
-			<input
-				data-search
-				value={q}
-				onFocus={() =>
-					api.snapshot().then(
-						() => qc.invalidateQueries({ queryKey: ["inbox"] }),
-						() => {},
-					)
-				}
-				onChange={(e) => setQ(e.target.value)}
-				onKeyDown={(e) => {
-					if (e.key === "Escape") {
-						setQ("");
-						e.currentTarget.blur();
+		<search>
+			<label className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-1.5 text-faint focus-within:border-accent">
+				<SearchIcon className="size-3.5 shrink-0" />
+				<input
+					data-search
+					type="search"
+					aria-label={t("Buscar conversa pelo nome")}
+					value={q}
+					onFocus={() =>
+						api.snapshot().then(
+							() => qc.invalidateQueries({ queryKey: ["inbox"] }),
+							() => {},
+						)
 					}
-					if (e.key === "Enter" && hits[0]) {
-						navigate({
-							to: "/c/$cat",
-							params: { cat: hits[0].category },
-							search: { pk: hits[0].pk },
-						});
-						open(hits[0].pk, true);
-						setQ("");
-						e.currentTarget.blur();
-					}
-				}}
-				placeholder={t("Buscar nome  /")}
-				className="w-full rounded-lg border border-line bg-panel px-3 py-1.5 text-sm outline-none placeholder:text-faint focus:border-accent"
-			/>
+					onChange={(e) => setQ(e.target.value)}
+					onKeyDown={(e) => {
+						if (e.key === "Escape") {
+							setQ("");
+							e.currentTarget.blur();
+						}
+						if (e.key === "Enter" && hits[0]) {
+							navigate({
+								to: "/c/$cat",
+								params: { cat: hits[0].category },
+								search: { pk: hits[0].pk },
+							});
+							open(hits[0].pk, true);
+							setQ("");
+							e.currentTarget.blur();
+						}
+					}}
+					placeholder={t("Buscar")}
+					className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
+				/>
+				<kbd aria-hidden>/</kbd>
+			</label>
 			{q.trim() && (
 				<div className="mt-1 space-y-0.5">
 					{hits.map((i) => (
@@ -744,35 +713,7 @@ function Search({ inbox }: { inbox?: Inbox }) {
 					)}
 				</div>
 			)}
-		</div>
-	);
-}
-
-function Tags({ inbox }: { inbox?: Inbox }) {
-	if (!inbox) return null;
-	const counts = new Map<string, number>();
-	for (const c of inbox.categories)
-		if (AREA_SOURCES.includes(c.id))
-			for (const i of c.items) if (i.area) counts.set(i.area, (counts.get(i.area) ?? 0) + 1);
-	const areas = inbox.areas.filter((a) => counts.get(a.id));
-	if (!areas.length) return null;
-	return (
-		<>
-			<div className="kicker mt-3 mb-1 px-3 text-faint">{t("Tags")}</div>
-			{areas.map((a) => (
-				<Link
-					key={a.id}
-					to="/a/$area"
-					params={{ area: a.id }}
-					className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-sunken hover:text-ink"
-					activeProps={{ className: "!bg-sunken !text-ink" }}
-				>
-					<Tag className="tag-dot size-3.5" style={tagStyle(inbox.areas, a.id)} />
-					<span className="flex-1 truncate">{t(a.label)}</span>
-					<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
-				</Link>
-			))}
-		</>
+		</search>
 	);
 }
 
@@ -796,13 +737,17 @@ type ArchState = { state: "pending" } | { state: "error"; why: string };
 
 type View = { kind: "cat"; id: CategoryId } | { kind: "area"; id: string } | { kind: "dec" };
 /** where an area's items come from: everything that still needs the owner */
-const AREA_SOURCES: CategoryId[] = ["urgente", "semana", "antigas", "acompanhar"];
+export const AREA_SOURCES: CategoryId[] = ["urgente", "semana", "antigas", "acompanhar"];
 
 function viewItems(inbox: Inbox | undefined, view: View): { label: string; items: Item[] } {
 	if (!inbox) return { label: "", items: [] };
 	if (view.kind === "cat") {
 		const c = inbox.categories.find((x) => x.id === view.id);
-		return { label: c?.label ?? "", items: c?.items ?? [] };
+		// the sidebar's name, so the row and the list's title match
+		return {
+			label: view.id === "acompanhar" ? "Esperando eles" : (c?.label ?? ""),
+			items: c?.items ?? [],
+		};
 	}
 	const sources = AREA_SOURCES.flatMap(
 		(k) => inbox.categories.find((c) => c.id === k)?.items ?? [],
@@ -1109,18 +1054,45 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 	});
 
 	if (!inbox.data) return <Blank title={t("Lendo…")}>{t("Carregando o inbox do Mac.")}</Blank>;
+	const caixa = view.kind === "cat" && isCaixa(view.id);
+	const zero = caixa && caixaTotal(inbox.data) === 0;
 	return (
 		<>
 			<section
+				aria-label={tf("Lista: {l}", { l: t(label) })}
 				className={clsx(
 					"shrink-0 flex-col border-r border-line bg-panel",
-					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[300px]",
+					narrow ? (item ? "hidden" : "flex w-full") : "flex w-[340px] xl:w-[380px]",
 				)}
 			>
-				<header className="flex items-baseline justify-between px-5 pt-6 pb-4">
-					<h1 className="text-[26px]">{t(label)}</h1>
-					<span className="display text-[26px] tabular-nums text-faint">{items.length}</span>
-				</header>
+				{/* narrow: no overview column, so the meetings with no event sit above the list */}
+				{narrow && <MissedBlock className="px-4 pt-4" compact />}
+				{caixa ? (
+					<header className="px-5 pt-5 pb-3">
+						<div className="flex items-baseline justify-between gap-3">
+							<h1 className="text-[26px]">{t("Caixa")}</h1>
+							<span className="text-[12px] text-muted">
+								{inbox.data.refreshing
+									? t("atualizando…")
+									: inbox.data.snapshotAt
+										? tf("lido há {t}", { t: ago(inbox.data.snapshotAt) })
+										: t("sem leitura")}
+							</span>
+						</div>
+						<Meter inbox={inbox.data} cur={view.id as CategoryId} />
+						{!zero && (
+							<h2 className="mt-4 flex items-baseline justify-between text-[13px] font-semibold">
+								{t(label)}
+								<span className="font-normal tabular-nums text-muted">{items.length}</span>
+							</h2>
+						)}
+					</header>
+				) : (
+					<header className="flex items-baseline justify-between px-5 pt-6 pb-4">
+						<h1 className="text-[26px]">{t(label)}</h1>
+						<span className="display text-[26px] tabular-nums text-faint">{items.length}</span>
+					</header>
+				)}
 				{bulk && items.length > 0 && (
 					<div className="flex items-center gap-2 px-5 pb-3 text-xs">
 						<button
@@ -1150,102 +1122,124 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						)}
 					</div>
 				)}
-				<ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-					{items.map((i) => {
-						const a = arch.get(i.pk);
-						// what is left to do, not the last message; the last message only when there is no brief
-						const line =
-							view.kind === "dec"
-								? i.brief?.decisao
-								: i.brief?.pendente || i.brief?.pedido || t(i.preview);
-						return (
-							<li key={i.pk} className="flex items-start gap-1">
-								{bulk && (
-									<input
-										type="checkbox"
-										aria-label={tf("Marcar {name}", { name: i.name })}
-										checked={picked.has(i.pk)}
-										onChange={() => toggle(i.pk)}
-										className="mt-3.5 ml-2 size-3.5 shrink-0 accent-[var(--accent)]"
-									/>
-								)}
-								<button
-									type="button"
-									onClick={() => {
-										select(i.pk);
-										// the owner's click: WhatsApp comes to the front (he clicks back into the panel)
-										open(i.pk);
-									}}
-									className={clsx(
-										"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
-										i.pk === item?.pk ? "bg-accent-soft" : "hover:bg-sunken",
-										a?.state === "error" && "ring-1 ring-hot/60",
+				{zero ? (
+					<ZeroState inbox={inbox.data} />
+				) : (
+					<ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+						{items.map((i) => {
+							const a = arch.get(i.pk);
+							// what is left to do, not the last message; the last message only when there is no brief
+							const line =
+								view.kind === "dec"
+									? i.brief?.decisao
+									: i.brief?.pendente || i.brief?.pedido || t(i.preview);
+							return (
+								<li key={i.pk} className="flex items-start gap-1">
+									{bulk && (
+										<input
+											type="checkbox"
+											aria-label={tf("Marcar {name}", { name: i.name })}
+											checked={picked.has(i.pk)}
+											onChange={() => toggle(i.pk)}
+											className="mt-3.5 ml-2 size-3.5 shrink-0 accent-[var(--accent)]"
+										/>
 									)}
-								>
-									<div className="flex items-center gap-2">
-										<span className="flex-1 truncate text-sm font-medium">{i.name}</span>
-										{i.unread > 0 && (
-											<span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-ink tabular-nums">
-												{i.unread}
-											</span>
-										)}
-										<span className="text-[11px] tabular-nums text-faint">
-											{ago(i.firstInAt ?? i.waitingSince ?? i.lastAt)}
-										</span>
-									</div>
-									<div className="mt-0.5 line-clamp-2 text-[13px] text-muted">{line}</div>
-									{view.kind === "dec" && i.brief?.em_jogo && (
-										<div className="mt-0.5 line-clamp-1 text-[12px] text-warn">
-											{t("Em jogo:")} {i.brief.em_jogo}
-										</div>
-									)}
-									<div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
-										{areaLabel(i.area) && (
-											<span
-												className="tag rounded px-1.5 py-px"
-												style={tagStyle(inbox.data?.areas, i.area)}
-											>
-												{areaLabel(i.area)}
-											</span>
-										)}
-										<span className="truncate">{tReason(i.reason)}</span>
-									</div>
-									{a?.state === "pending" && (
-										<div className="mt-1 flex items-center gap-1 text-[11px] text-accent">
-											<Loader2 className="size-3 animate-spin" /> {t("arquivando no WhatsApp…")}
-										</div>
-									)}
-									{a?.state === "error" && (
-										<div className="mt-1 line-clamp-2 text-[11px] text-hot">
-											{t("Não arquivou:")} {a.why}
-										</div>
-									)}
-								</button>
-								{i.lastPk != null && (
 									<button
 										type="button"
-										title={t("Arquivar")}
-										aria-label={tf("Arquivar {name}", { name: i.name })}
-										disabled={a?.state === "pending"}
-										onClick={() => archive(i)}
-										className="mt-2 shrink-0 rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink"
+										onClick={() => {
+											select(i.pk);
+											// the owner's click: WhatsApp comes to the front (he clicks back into the panel)
+											open(i.pk);
+										}}
+										className={clsx(
+											"min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors",
+											i.pk === item?.pk ? "bg-accent-soft" : "hover:bg-sunken",
+											a?.state === "error" && "ring-1 ring-hot/60",
+										)}
 									>
-										{a?.state === "pending" ? (
-											<Loader2 className="size-3.5 animate-spin" />
-										) : (
-											<Archive className="size-3.5" />
+										<div className="flex items-center gap-2">
+											<span className="flex-1 truncate text-sm font-medium">{i.name}</span>
+											{i.unread > 0 && (
+												<span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-ink tabular-nums">
+													{i.unread}
+												</span>
+											)}
+											<span className="text-[11px] tabular-nums text-faint">
+												{ago(i.firstInAt ?? i.waitingSince ?? i.lastAt)}
+											</span>
+										</div>
+										<div className="mt-0.5 line-clamp-2 text-[13px] text-muted">{line}</div>
+										{view.kind === "dec" && i.brief?.em_jogo && (
+											<div className="mt-0.5 line-clamp-1 text-[12px] text-warn">
+												{t("Em jogo:")} {i.brief.em_jogo}
+											</div>
+										)}
+										<div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
+											{areaLabel(i.area) && (
+												<span
+													className="tag rounded px-1.5 py-px"
+													style={tagStyle(inbox.data?.areas, i.area)}
+												>
+													{areaLabel(i.area)}
+												</span>
+											)}
+											<span className="truncate">{tReason(i.reason)}</span>
+										</div>
+										{a?.state === "pending" && (
+											<div className="mt-1 flex items-center gap-1 text-[11px] text-accent">
+												<Loader2 className="size-3 animate-spin" /> {t("arquivando no WhatsApp…")}
+											</div>
+										)}
+										{a?.state === "error" && (
+											<div className="mt-1 line-clamp-2 text-[11px] text-hot">
+												{t("Não arquivou:")} {a.why}
+											</div>
 										)}
 									</button>
-								)}
+									{i.lastPk != null && (
+										<button
+											type="button"
+											title={t("Arquivar")}
+											aria-label={tf("Arquivar {name}", { name: i.name })}
+											disabled={a?.state === "pending"}
+											onClick={() => archive(i)}
+											className="mt-2 shrink-0 rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink"
+										>
+											{a?.state === "pending" ? (
+												<Loader2 className="size-3.5 animate-spin" />
+											) : (
+												<Archive className="size-3.5" />
+											)}
+										</button>
+									)}
+								</li>
+							);
+						})}
+						{items.length === 0 && caixa && (
+							<li className="px-3 py-10 text-center text-sm text-muted">
+								{tf("Nada em {l}.", { l: t(label) })}{" "}
+								<Link
+									to="/c/$cat"
+									params={{ cat: caixaFirst(inbox.data) }}
+									className="font-medium text-accent hover:underline"
+								>
+									{tf("Próxima: {l} ({n})", {
+										l: t(CAIXA.find((c) => c.id === caixaFirst(inbox.data))?.short ?? ""),
+										n: countOf(inbox.data, caixaFirst(inbox.data)),
+									})}
+								</Link>
 							</li>
-						);
-					})}
-					{items.length === 0 && (
-						<li className="px-3 py-10 text-center text-sm text-faint">{t("Zerado. 🎉")}</li>
-					)}
-				</ul>
+						)}
+						{items.length === 0 && !caixa && (
+							<li className="px-3 py-10 text-center text-sm text-faint">{t("Nada aqui.")}</li>
+						)}
+					</ul>
+				)}
 			</section>
 			<section
+				aria-label={
+					item ? tf("Conversa: {name}", { name: item.name }) : t("Antes da próxima mensagem")
+				}
 				className={clsx("relative min-w-0 flex-1 flex-col", narrow && !item ? "hidden" : "flex")}
 			>
 				{item ? (
@@ -1263,9 +1257,7 @@ export function Category({ view, pk }: { view: View; pk?: number }) {
 						back={narrow ? () => select(undefined) : undefined}
 					/>
 				) : (
-					<Blank title={t(items.length ? "Escolha uma conversa" : "Nada aqui")}>
-						{t(items.length ? "Clique para abrir no WhatsApp." : "Escolha outra categoria.")}
-					</Blank>
+					<Overview inbox={inbox.data} />
 				)}
 				{toast && (
 					<div
@@ -1847,7 +1839,7 @@ export function VoiceScreen() {
 }
 
 /** Each tag gets its own hue, spaced by the golden angle in creation order so neighbours never look alike. */
-function tagStyle(areas: { id: string }[] | undefined, id: string | null) {
+export function tagStyle(areas: { id: string }[] | undefined, id: string | null) {
 	const n = areas?.findIndex((a) => a.id === id) ?? -1;
 	return { "--h": `${(n * 137.5 + 250) % 360}` } as CSSProperties;
 }

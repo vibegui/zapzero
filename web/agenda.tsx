@@ -40,7 +40,7 @@ export function AgendaScreen() {
 	}, [booking, qc]);
 	return (
 		<section className={`${COLUMN} overflow-y-auto py-8`}>
-			<h1 className="text-[34px]">{t("Pendências")}</h1>
+			<h1 className="text-[34px]">{t("Agenda")}</h1>
 			<p className="mt-1 text-sm text-muted">
 				{t(
 					"Compromissos com dia e hora que apareceram nas conversas e não estão na sua agenda. Diga o que falta, aceite, e o seu Claude marca no calendário e convida quem você marcar.",

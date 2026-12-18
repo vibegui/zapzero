@@ -1,13 +1,13 @@
 // Desempenho: how fast and how often the owner answers, week by week. Same numbers as `bun server/main.ts stats`.
-// The screen, the strip above every other screen and the sidebar entry read one query and one set of numbers (perf.ts).
+// The screen, the sidebar's card and Você read one query and one set of numbers (perf.ts).
 import { useQuery } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Who } from "../server/stats.ts";
 import { ago, api, type Stats } from "./api.ts";
-import { COLUMN, useInbox, useOpenChat } from "./app.tsx";
+import { useInbox, useOpenChat } from "./app.tsx";
 import { lang, locale, t, tf } from "./i18n.ts";
 import { type Insight, insights, type Perf, perf } from "./perf.ts";
 import { cellDate, level, type Waiting, waitGrid, waitingPeople } from "./waiting.ts";
@@ -135,57 +135,6 @@ function Delta({ d, dark }: { d: Kpi["delta"]; dark?: boolean }) {
 		>
 			{d.text}
 		</span>
-	);
-}
-
-/**
- * Always on top of the main area except on Desempenho: the four numbers, the forest card of zapzero.dev.
- * One row; a narrow window gets 2×2 (container query, the sidebar takes part of the viewport).
- */
-export function PerfStrip({ wide }: { wide: boolean }) {
-	const s = useStats().data;
-	if (!s) return null;
-	const p = perf(s);
-	if (!p.weeks.length) return null;
-	return (
-		<div className={clsx("@container shrink-0 pt-3", wide ? "px-5" : COLUMN)}>
-			<Link
-				to="/desempenho"
-				aria-label={t("Desempenho: abrir")}
-				className="perf-card group grid grid-cols-[1fr_1fr_auto] items-start gap-x-4 gap-y-2.5 rounded-2xl px-4 py-3 @xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] @xl:gap-x-5 @xl:px-5"
-			>
-				{kpis(p).map((k, i) => (
-					<div
-						key={k.key}
-						className={clsx(
-							"min-w-0",
-							// 2×2: the chevron spans both rows in the third column
-							i === 1 && "col-start-2",
-							i === 2 && "col-start-1 @xl:col-start-auto",
-						)}
-					>
-						<div className="flex items-center gap-2">
-							<span
-								className={clsx(
-									"display text-[34px] leading-none whitespace-nowrap tabular-nums @xl:text-[38px]",
-									k.hot ? "text-caju" : "text-lime",
-								)}
-							>
-								{k.v}
-							</span>
-							<Delta d={k.delta} dark />
-						</div>
-						<div
-							className="mt-1 line-clamp-2 text-[12px] leading-tight text-cream/75"
-							title={k.note}
-						>
-							{k.label}
-						</div>
-					</div>
-				))}
-				<ChevronRight className="row-span-2 row-start-1 col-start-3 size-5 self-center text-cream/50 transition group-hover:translate-x-0.5 group-hover:text-lime @xl:row-span-1 @xl:col-start-5" />
-			</Link>
-		</div>
 	);
 }
 
@@ -643,7 +592,7 @@ function Body({ s }: { s: Stats }) {
 }
 
 /** 12 closed weeks, no axes: the shape of the trend under a hero number */
-function Spark({ values, hot }: { values: (number | null)[]; hot: boolean }) {
+export function Spark({ values, hot }: { values: (number | null)[]; hot: boolean }) {
 	const vs = values.filter((v): v is number => v != null);
 	if (vs.length < 2) return null;
 	const lo = Math.min(...vs);
