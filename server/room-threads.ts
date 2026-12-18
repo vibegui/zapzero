@@ -63,19 +63,17 @@ export function threadPost(item: Item, port = PORT) {
 		c: {
 			type: "Card",
 			props: { title: "WhatsApp: pendência sua", subtitle: who },
-			children: ["p", "f", "a"],
+			children: ["p", "f"],
 		},
 		p: { type: "Text", props: { content: pendente, style: "plain" } },
 		f: { type: "Fields", props: {}, children: fields.map((_, i) => `f${i}`) },
-		a: { type: "Actions", props: {}, children: ["l"] },
-		l: { type: "LinkButton", props: { label: "Abrir no WhatsApp", url: link, style: "primary" } },
 	};
 	fields.forEach(([label, value], i) => {
 		elements[`f${i}`] = { type: "Field", props: { label, value } };
 	});
 	return {
 		title: clean(`${who}: ${pendente}`, 120),
-		text: `Abrir no WhatsApp (neste Mac): ${link}`,
+		text: `[Abrir no WhatsApp](${link})`,
 		card: { root: "c", elements },
 		key: `zapzero:wa:${item.pk}`,
 	};
