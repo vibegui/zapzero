@@ -147,11 +147,9 @@ const EN: Record<string, string> = {
 	"Buscar nome  /": "Search name  /",
 	"Nenhuma conversa com esse nome.": "No chat by that name.",
 	Tags: "Tags",
-	Sugestões: "Suggestions",
-	"Sugerir tags novas agora": "Suggest new tags now",
-	"Criar tag": "Create tag",
+	Caixa: "Inbox",
+	Mais: "More",
 	Não: "No",
-	"Nenhuma agora. ✨ para pedir.": "None right now. ✨ to ask.",
 	// app.tsx: category + focus
 	"{name}: arquivada no WhatsApp": "{name}: archived in WhatsApp",
 	"{n} marcadas para arquivar": "{n} marked to archive",
@@ -244,7 +242,6 @@ const EN: Record<string, string> = {
 		"Out of the lists until the set time, or until a new message arrives. zapzero only: nothing was archived or marked as read.",
 	"Nada adiado. Adie qualquer item com Z.": "Nothing snoozed. Snooze any item with Z.",
 	Filtros: "Filters",
-	Conversas: "Chats",
 	Fechar: "Close",
 	"Voltar para a lista": "Back to the list",
 	"Copia um pedido para o seu Claude. Cole no Claude Code.":

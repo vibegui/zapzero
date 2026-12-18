@@ -234,9 +234,6 @@ export const api = {
 		call<{ ok: boolean; result: string }>("event/invite", b),
 	refresh: () => call<{ ok: true }>("refresh", {}),
 	snapshot: () => call<{ ok: true }>("snapshot", {}),
-	area: (action: "accept" | "dismiss" | "remove", id: string) =>
-		call<{ ok: true }>(`areas/${action}`, { id }),
-	suggest: () => call<{ ok: true; count: number }>("suggest", {}),
 	saveVoice: (b: { perfil: Record<string, string>; voz: string }) => call<{ ok: true }>("voice", b),
 	suggestVoice: () => call<Voice>("voice/suggest", {}),
 	proposal: (msg: number, b: { action: "accept" | "dismiss" | "known"; emails?: string[] }) =>

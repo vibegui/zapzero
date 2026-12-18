@@ -16,9 +16,11 @@ import {
 	ChevronsUpDown,
 	Clock3,
 	Copy,
+	Ellipsis,
 	ExternalLink,
 	Flame,
 	Hourglass,
+	Inbox as InboxIcon,
 	Loader2,
 	Mail,
 	MessageCircle,
@@ -186,29 +188,6 @@ export function Shell() {
 						<SlidersHorizontal className="size-4" /> {t("Filtros")}
 					</button>
 					<SourceSwitch compact />
-					{/* the two main screens, always one tap away */}
-					<nav className="ml-auto flex rounded-lg bg-sunken p-0.5 text-sm">
-						{(
-							[
-								["/c/$cat", t("Conversas")],
-								["/agenda", t("Pendências")],
-							] as const
-						).map(([to, label]) => (
-							<Link
-								key={to}
-								to={to}
-								params={{ cat: "urgente" }}
-								className={clsx(
-									"rounded-md px-2.5 py-1",
-									(to === "/agenda") === (path === "/agenda")
-										? "bg-panel text-ink shadow-sm"
-										: "text-muted hover:text-ink",
-								)}
-							>
-								{label}
-							</Link>
-						))}
-					</nav>
 				</div>
 				{/* above every list: a meeting the owner confirmed with no calendar event is the one thing not to miss */}
 				{/* list screens (list + review pane) span the whole width, and so does the block there */}
@@ -223,6 +202,7 @@ export function Shell() {
 					/>
 				)}
 				{inbox.data?.voice.state === "suggested" && <VoiceBanner />}
+				{INBOX_PATH.test(path) && <InboxTabs inbox={inbox.data} />}
 				<div key={lang()} className="flex min-h-0 min-w-0 flex-1">
 					<Outlet />
 				</div>
@@ -297,8 +277,7 @@ function SourceSwitch({ compact = false }: { compact?: boolean }) {
 					<span
 						className={clsx(
 							"truncate font-semibold tracking-tight text-ink",
-							// narrow bar: the name only when the Conversas | Pendências switch still fits
-							compact ? "hidden text-sm min-[520px]:block" : "block text-[17px]",
+							compact ? "text-sm" : "block text-[17px]",
 						)}
 					>
 						{cur.name}
@@ -363,12 +342,8 @@ function Blank({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: () => void }) {
-	const qc = useQueryClient();
-	const refresh = useMutation({
-		mutationFn: api.refresh,
-		onSuccess: () => setTimeout(() => qc.invalidateQueries({ queryKey: ["inbox"] }), 1500),
-	});
-	const cost = inbox?.spend24h.reduce((s, x) => s + x.cost, 0) ?? 0;
+	const path = useRouterState({ select: (s) => s.location.pathname });
+	const urgent = inbox?.categories.find((c) => c.id === "urgente")?.items.length ?? 0;
 	return (
 		// biome-ignore lint/a11y/useKeyWithClickEvents: picking a link (keyboard or mouse) closes the drawer
 		<nav
@@ -395,7 +370,6 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 				)}
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
-				<PerfLink />
 				<Search inbox={inbox} />
 				{(inbox?.semEvento.length ?? 0) > 0 && (
 					<Link
@@ -409,53 +383,19 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 						</span>
 					</Link>
 				)}
+				{/* one entry for everything that needs you: the lists, Decisões and Pendências are tabs inside it */}
 				<Link
-					to="/decisoes"
-					title={t("Conversas de Urgente, Esta semana e Mais antigas com uma decisão sua pendente")}
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+					to="/c/$cat"
+					params={{ cat: "urgente" }}
+					className={clsx(
+						"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-panel hover:text-ink",
+						INBOX_PATH.test(path) ? "bg-panel text-ink shadow-sm" : "text-muted",
+					)}
 				>
-					<Scale className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Decisões")}</span>
-					<span className="text-xs tabular-nums text-faint">
-						{inbox ? viewItems(inbox, { kind: "dec" }).items.length || "" : ""}
-					</span>
+					<InboxIcon className={clsx("size-4", urgent > 0 && "text-hot")} />
+					<span className="flex-1 whitespace-nowrap">{t("Caixa")}</span>
+					<span className="text-xs tabular-nums text-faint">{urgent || ""}</span>
 				</Link>
-				<Link
-					to="/agenda"
-					title={t("Compromissos achados nas conversas, para marcar ou descartar")}
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<CalendarDays className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Pendências")}</span>
-					<span className="text-xs tabular-nums text-faint">
-						{inbox ? agendaList(inbox).filter((p) => p.status === "pending").length || "" : ""}
-					</span>
-				</Link>
-				{/* above: what needs you (views across the lists). Below: where each chat is */}
-				<div className="mx-3 my-2 border-t border-line" />
-				{inbox?.categories
-					.filter((c) => c.id !== "outras")
-					.map((c) => {
-						const Icon = ICONS[c.id];
-						return (
-							<Link
-								key={c.id}
-								to="/c/$cat"
-								params={{ cat: c.id }}
-								title={t(c.label)}
-								className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-								activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-							>
-								<Icon
-									className={clsx("size-4", c.id === "urgente" && c.items.length > 0 && "text-hot")}
-								/>
-								<span className="flex-1 whitespace-nowrap">{t(SHORT[c.id])}</span>
-								<span className="text-xs tabular-nums text-faint">{c.items.length || ""}</span>
-							</Link>
-						);
-					})}
 				<Link
 					to="/adiados"
 					title={t("Adiados: voltam na hora marcada ou com mensagem nova")}
@@ -466,109 +406,184 @@ function Sidebar({ inbox, open, close }: { inbox?: Inbox; open: boolean; close: 
 					<span className="flex-1 whitespace-nowrap">{t("Adiados")}</span>
 					<span className="text-xs tabular-nums text-faint">{inbox?.snoozed.length || ""}</span>
 				</Link>
-				<Link
-					to="/grupos"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<Newspaper className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Resumos")}</span>
-				</Link>
-				<Link
-					to="/contatos"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<BookUser className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Contatos")}</span>
-				</Link>
-				<Areas inbox={inbox} part="tags" />
-				<Link
-					to="/sessao"
-					className="mt-3 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<img src={parachute} alt="" className="size-4" />
-					<span>Parachute</span>
-				</Link>
-				<Link
-					to="/feitas"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<CheckCheck className="size-4" />
-					<span>{t("Feitas")}</span>
-				</Link>
-				<Link
-					to="/voz"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<UserRound className="size-4" />
-					<span className="flex-1">{t("Seu perfil")}</span>
-					{(inbox?.voice.state === "suggested" || inbox?.learned) && (
-						<span className="size-2 rounded-full bg-accent" />
-					)}
-				</Link>
-				<Link
-					to="/extensao"
-					className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-					activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-				>
-					<Puzzle className="size-4" />
-					<span className="flex-1 whitespace-nowrap">{t("Extensão do navegador")}</span>
-				</Link>
-				{/* below the navigation: suggestion cards never push it down */}
-				<Areas inbox={inbox} part="suggestions" />
 			</div>
-			<SkydiveNotice />
-			<div className="space-y-2 border-t border-line px-5 py-4 text-xs text-faint">
-				<ConnectClaude />
-				<div className="flex items-center justify-between">
-					<span>
-						{inbox?.refreshing
-							? t("atualizando…")
-							: inbox?.snapshotAt
-								? tf("lido há {t}", { t: ago(inbox.snapshotAt) })
-								: t("sem leitura")}
-					</span>
-					<button
-						type="button"
-						title={t("Ler o WhatsApp de novo")}
-						onClick={() => refresh.mutate()}
-						className="rounded p-1 hover:bg-panel hover:text-ink"
-					>
-						<RefreshCw
-							className={clsx(
-								"size-3.5",
-								(inbox?.refreshing || refresh.isPending) && "animate-spin",
-							)}
-						/>
-					</button>
-				</div>
-				{inbox?.last && !inbox.last.ok && <div className="text-hot">{inbox.last.log.at(-1)}</div>}
-				<div>
-					{t("IA nas últimas 24 h:")} ${cost.toFixed(3)}
-				</div>
-			</div>
+			<More inbox={inbox} />
 		</nav>
 	);
 }
 
-/** First in the menu: Desempenho with its headline number (contacts answered within 24 h). */
-function PerfLink() {
-	const v = usePerfHeadline();
+/** The inbox's screens: the lists (Urgente first), then the two views across them */
+const INBOX_PATH = /^\/c\/|^\/decisoes|^\/agenda/;
+
+/** Tabs above the inbox: each list, Decisões and Pendências, with their counts */
+function InboxTabs({ inbox }: { inbox?: Inbox }) {
+	const tab =
+		"flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] text-muted hover:bg-sunken hover:text-ink";
+	const on = { className: "!bg-sunken !text-ink" };
+	const n = (x: number) => <span className="text-xs tabular-nums text-faint">{x || ""}</span>;
 	return (
-		<Link
-			to="/desempenho"
-			title={t("contatos respondidos em 24 h")}
-			className="mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink"
-			activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
+		<nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 py-2">
+			{inbox?.categories
+				.filter((c) => c.id !== "outras")
+				.map((c) => {
+					const Icon = ICONS[c.id];
+					return (
+						<Link
+							key={c.id}
+							to="/c/$cat"
+							params={{ cat: c.id }}
+							title={t(c.label)}
+							className={tab}
+							activeProps={on}
+						>
+							<Icon
+								className={clsx("size-3.5", c.id === "urgente" && c.items.length > 0 && "text-hot")}
+							/>
+							<span className="whitespace-nowrap">{t(SHORT[c.id])}</span>
+							{n(c.items.length)}
+						</Link>
+					);
+				})}
+			<span className="mx-1 my-1 border-l border-line" />
+			<Link
+				to="/decisoes"
+				title={t("Conversas de Urgente, Esta semana e Mais antigas com uma decisão sua pendente")}
+				className={tab}
+				activeProps={on}
+			>
+				<Scale className="size-3.5" />
+				<span className="whitespace-nowrap">{t("Decisões")}</span>
+				{n(inbox ? viewItems(inbox, { kind: "dec" }).items.length : 0)}
+			</Link>
+			<Link
+				to="/agenda"
+				title={t("Compromissos achados nas conversas, para marcar ou descartar")}
+				className={tab}
+				activeProps={on}
+			>
+				<CalendarDays className="size-3.5" />
+				<span className="whitespace-nowrap">{t("Pendências")}</span>
+				{n(inbox ? agendaList(inbox).filter((p) => p.status === "pending").length : 0)}
+			</Link>
+		</nav>
+	);
+}
+
+/** Mais: every other screen, the tags, the refresh, the AI cost and the agent's note, behind one button */
+function More({ inbox }: { inbox?: Inbox }) {
+	const [show, setShow] = useState(false);
+	const qc = useQueryClient();
+	const refresh = useMutation({
+		mutationFn: api.refresh,
+		onSuccess: () => setTimeout(() => qc.invalidateQueries({ queryKey: ["inbox"] }), 1500),
+	});
+	const perf = usePerfHeadline();
+	const cost = inbox?.spend24h.reduce((s, x) => s + x.cost, 0) ?? 0;
+	const dot = inbox?.voice.state === "suggested" || !!inbox?.learned;
+	const item =
+		"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-sunken hover:text-ink";
+	const on = { className: "!bg-sunken !text-ink" };
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: focus leaving the menu, or a link picked in it, closes it
+		// biome-ignore lint/a11y/useKeyWithClickEvents: a link picked by keyboard fires click too
+		<div
+			className="relative border-t border-line p-2"
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setShow(false);
+			}}
+			onClick={(e) => (e.target as HTMLElement).closest("a") && setShow(false)}
 		>
-			<ChartLine className="size-4" />
-			<span className="flex-1 whitespace-nowrap">{t("Desempenho")}</span>
-			{v && <span className="display text-[17px] leading-none text-accent tabular-nums">{v}</span>}
-		</Link>
+			{show && (
+				<div className="absolute bottom-full left-2 z-50 mb-1 max-h-[80vh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-lg">
+					<Link
+						to="/desempenho"
+						title={t("contatos respondidos em 24 h")}
+						className={item}
+						activeProps={on}
+					>
+						<ChartLine className="size-4" />
+						<span className="flex-1 whitespace-nowrap">{t("Desempenho")}</span>
+						{perf && (
+							<span className="display text-[17px] leading-none text-accent tabular-nums">
+								{perf}
+							</span>
+						)}
+					</Link>
+					<Link to="/grupos" className={item} activeProps={on}>
+						<Newspaper className="size-4" />
+						<span>{t("Resumos")}</span>
+					</Link>
+					<Link to="/contatos" className={item} activeProps={on}>
+						<BookUser className="size-4" />
+						<span>{t("Contatos")}</span>
+					</Link>
+					<Link to="/feitas" className={item} activeProps={on}>
+						<CheckCheck className="size-4" />
+						<span>{t("Feitas")}</span>
+					</Link>
+					<Link to="/voz" className={item} activeProps={on}>
+						<UserRound className="size-4" />
+						<span className="flex-1">{t("Seu perfil")}</span>
+						{dot && <span className="size-2 rounded-full bg-accent" />}
+					</Link>
+					<Link to="/extensao" className={item} activeProps={on}>
+						<Puzzle className="size-4" />
+						<span className="whitespace-nowrap">{t("Extensão do navegador")}</span>
+					</Link>
+					<Link to="/sessao" className={item} activeProps={on}>
+						<img src={parachute} alt="" className="size-4" />
+						<span>Parachute</span>
+					</Link>
+					<Tags inbox={inbox} />
+					<div className="mt-1.5 space-y-2 border-t border-line px-3 pt-2.5 pb-1.5 text-xs text-faint">
+						<ConnectClaude />
+						<div className="flex items-center justify-between">
+							<span>
+								{inbox?.refreshing
+									? t("atualizando…")
+									: inbox?.snapshotAt
+										? tf("lido há {t}", { t: ago(inbox.snapshotAt) })
+										: t("sem leitura")}
+							</span>
+							<button
+								type="button"
+								title={t("Ler o WhatsApp de novo")}
+								onClick={() => refresh.mutate()}
+								className="rounded p-1 hover:bg-sunken hover:text-ink"
+							>
+								<RefreshCw
+									className={clsx(
+										"size-3.5",
+										(inbox?.refreshing || refresh.isPending) && "animate-spin",
+									)}
+								/>
+							</button>
+						</div>
+						{inbox?.last && !inbox.last.ok && (
+							<div className="text-hot">{inbox.last.log.at(-1)}</div>
+						)}
+						<div>
+							{t("IA nas últimas 24 h:")} ${cost.toFixed(3)}
+						</div>
+					</div>
+					<SkydiveNotice />
+				</div>
+			)}
+			<button
+				type="button"
+				aria-haspopup="menu"
+				aria-expanded={show}
+				onClick={() => setShow((v) => !v)}
+				className={clsx(
+					"flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel hover:text-ink",
+					show && "bg-panel text-ink",
+				)}
+			>
+				<Ellipsis className="size-4" />
+				<span className="flex-1 text-left">{t("Mais")}</span>
+				{dot && <span className="size-2 rounded-full bg-accent" />}
+			</button>
+		</div>
 	);
 }
 
@@ -733,90 +748,30 @@ function Search({ inbox }: { inbox?: Inbox }) {
 	);
 }
 
-function Areas({ inbox, part }: { inbox?: Inbox; part: "tags" | "suggestions" }) {
-	const qc = useQueryClient();
-	const after = { onSuccess: () => qc.invalidateQueries({ queryKey: ["inbox"] }) };
-	const act = useMutation({
-		mutationFn: (b: { action: "accept" | "dismiss"; id: string }) => api.area(b.action, b.id),
-		...after,
-	});
-	const suggest = useMutation({ mutationFn: api.suggest, ...after });
+function Tags({ inbox }: { inbox?: Inbox }) {
 	if (!inbox) return null;
 	const counts = new Map<string, number>();
 	for (const c of inbox.categories)
 		if (AREA_SOURCES.includes(c.id))
 			for (const i of c.items) if (i.area) counts.set(i.area, (counts.get(i.area) ?? 0) + 1);
 	const areas = inbox.areas.filter((a) => counts.get(a.id));
-	if (part === "tags")
-		return (
-			<>
-				<div className="kicker mt-5 mb-1.5 px-3 text-faint">{t("Tags")}</div>
-				{areas.map((a) => (
-					<Link
-						key={a.id}
-						to="/a/$area"
-						params={{ area: a.id }}
-						className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-panel hover:text-ink"
-						activeProps={{ className: "!bg-panel !text-ink shadow-sm" }}
-					>
-						<Tag className="tag-dot size-3.5" style={tagStyle(inbox.areas, a.id)} />
-						<span className="flex-1 truncate">{t(a.label)}</span>
-						<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
-					</Link>
-				))}
-			</>
-		);
+	if (!areas.length) return null;
 	return (
 		<>
-			<div className="kicker mt-4 mb-1.5 flex items-center justify-between px-3 text-faint">
-				<span>{t("Sugestões")}</span>
-				<button
-					type="button"
-					title={t("Sugerir tags novas agora")}
-					onClick={() => suggest.mutate()}
-					className="rounded p-0.5 hover:bg-panel hover:text-ink"
+			<div className="kicker mt-3 mb-1 px-3 text-faint">{t("Tags")}</div>
+			{areas.map((a) => (
+				<Link
+					key={a.id}
+					to="/a/$area"
+					params={{ area: a.id }}
+					className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-sunken hover:text-ink"
+					activeProps={{ className: "!bg-sunken !text-ink" }}
 				>
-					{suggest.isPending ? (
-						<Loader2 className="size-3.5 animate-spin" />
-					) : (
-						<Sparkles className="size-3.5" />
-					)}
-				</button>
-			</div>
-			{inbox.suggestions.map((sg) => (
-				<div
-					key={sg.id}
-					className="mx-1 mb-1.5 rounded-lg border border-dashed border-line px-3 py-2"
-				>
-					<div className="flex items-center gap-1.5 text-sm text-ink">
-						<Sparkles className="size-3.5 shrink-0 text-accent" />
-						<span className="flex-1 truncate">{sg.label}</span>
-						<span className="text-xs tabular-nums text-faint">{sg.pks.length}</span>
-					</div>
-					<div className="mt-1 text-[11px] leading-snug text-muted" title={sg.names.join(", ")}>
-						{sg.reason}
-					</div>
-					<div className="mt-1.5 flex gap-1.5">
-						<button
-							type="button"
-							onClick={() => act.mutate({ action: "accept", id: sg.id })}
-							className="inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-ink"
-						>
-							<Check className="size-3" /> {t("Criar tag")}
-						</button>
-						<button
-							type="button"
-							onClick={() => act.mutate({ action: "dismiss", id: sg.id })}
-							className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] text-faint hover:text-ink"
-						>
-							<X className="size-3" /> {t("Não")}
-						</button>
-					</div>
-				</div>
+					<Tag className="tag-dot size-3.5" style={tagStyle(inbox.areas, a.id)} />
+					<span className="flex-1 truncate">{t(a.label)}</span>
+					<span className="text-xs tabular-nums text-faint">{counts.get(a.id)}</span>
+				</Link>
 			))}
-			{inbox.suggestions.length === 0 && (
-				<div className="px-3 text-[11px] text-faint">{t("Nenhuma agora. ✨ para pedir.")}</div>
-			)}
 		</>
 	);
 }
