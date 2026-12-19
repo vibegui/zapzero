@@ -37,27 +37,30 @@ async function copy(limitMs: number) {
 		["LID.sqlite", "lid.sqlite"],
 	] as const) {
 		if (src === "LID.sqlite" && !existsSync(`${WA_DIR}/${src}`)) continue; // older builds: no lid -> phone table
-		const tmp = `${DATA}/${dest}.tmp`;
-		rmSync(tmp, { force: true }); // VACUUM INTO refuses an existing file
-		const p = Bun.spawn(
-			[
-				"sqlite3",
-				"-cmd",
-				".timeout 10000",
-				`file:${WA_DIR}/${src}?mode=ro`,
-				`VACUUM INTO '${tmp}'`,
-			],
-			{ stdout: "ignore", stderr: "pipe" },
-		);
-		const timer = setTimeout(() => p.kill(), limitMs);
-		const err = await new Response(p.stderr).text();
-		clearTimeout(timer);
-		if ((await p.exited) !== 0)
-			throw new Error(
-				`snapshot ${src}: ${p.signalCode ? `no answer in ${limitMs / 1000}s` : err.slice(0, 300)}`,
-			);
-		renameSync(tmp, `${DATA}/${dest}`);
+		try {
+			await copyOne(src, dest, limitMs);
+		} catch (e) {
+			if (src !== "LID.sqlite") throw e;
+			console.warn((e as Error).message); // optional: phones only, never stops the snapshot
+		}
 	}
+}
+
+async function copyOne(src: string, dest: string, limitMs: number) {
+	const tmp = `${DATA}/${dest}.tmp`;
+	rmSync(tmp, { force: true }); // VACUUM INTO refuses an existing file
+	const p = Bun.spawn(
+		["sqlite3", "-cmd", ".timeout 10000", `file:${WA_DIR}/${src}?mode=ro`, `VACUUM INTO '${tmp}'`],
+		{ stdout: "ignore", stderr: "pipe" },
+	);
+	const timer = setTimeout(() => p.kill(), limitMs);
+	const err = await new Response(p.stderr).text();
+	clearTimeout(timer);
+	if ((await p.exited) !== 0)
+		throw new Error(
+			`snapshot ${src}: ${p.signalCode ? `no answer in ${limitMs / 1000}s` : err.slice(0, 300)}`,
+		);
+	renameSync(tmp, `${DATA}/${dest}`);
 }
 
 /**
@@ -473,8 +476,10 @@ export function members(pk: number): Member[] {
 	return out;
 }
 
+let own: string | null = null;
 /** The owner's own number (digits), from WhatsApp's preferences; null if unknown. */
 export function ownPhone(): string | null {
+	if (own) return own;
 	const p = Bun.spawnSync([
 		"plutil",
 		"-extract",
@@ -485,5 +490,6 @@ export function ownPhone(): string | null {
 		`${WA_DIR}/Library/Preferences/group.net.whatsapp.WhatsApp.shared.plist`,
 	]);
 	if (p.exitCode !== 0) return null;
-	return p.stdout.toString().trim().split("@")[0]!.replace(/\D/g, "") || null;
+	own = p.stdout.toString().trim().split("@")[0]!.replace(/\D/g, "") || null;
+	return own;
 }
