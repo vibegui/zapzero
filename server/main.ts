@@ -248,6 +248,21 @@ app.post("/api/unsnooze", async (c) => {
 });
 
 app.get("/api/chat/:pk", (c) => c.json(wa.messages(Number(c.req.param("pk")), 30)));
+// Read a group in full, for tools that keep their own copy: list groups, page messages by pk, list members.
+app.get("/api/groups", (c) => c.json(wa.groups()));
+app.get("/api/chat/:pk/messages", (c) => {
+	const pk = Number(c.req.param("pk"));
+	const after = Number(c.req.query("after") ?? 0);
+	const limit = Math.min(500, Math.max(1, Number(c.req.query("limit") ?? 500) || 500));
+	if (!Number.isInteger(pk) || !Number.isInteger(after) || after < 0)
+		return c.json({ error: "invalid" }, 400);
+	return c.json(wa.messagesAfter(pk, after, limit));
+});
+app.get("/api/chat/:pk/members", (c) => {
+	const pk = Number(c.req.param("pk"));
+	if (!Number.isInteger(pk)) return c.json({ error: "invalid" }, 400);
+	return c.json({ owner: wa.ownPhone(), members: wa.members(pk) });
+});
 // opens the chat in WhatsApp Desktop, nothing typed: the owner looks before deciding.
 // A link opened in the background (open -g) often doesn't switch WhatsApp's chat (a menu bar pick landed on
 // the old chat until opened twice), so it always opens in front. ?bg=1 (copilot): then the app that was in

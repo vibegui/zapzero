@@ -22,9 +22,9 @@ export function makeFakeWhatsApp(dir: string) {
 	chat.run(`create table ZWACHATSESSION (Z_PK integer primary key, ZSESSIONTYPE integer, ZCONTACTJID text,
 		ZPARTNERNAME text, ZUNREADCOUNT integer, ZARCHIVED integer, ZLASTMESSAGEDATE real, ZREMOVED integer, ZHIDDEN integer)`);
 	chat.run(`create table ZWAMESSAGE (Z_PK integer primary key, ZCHATSESSION integer, ZISFROMME integer,
-		ZMESSAGEDATE real, ZTEXT text, ZMESSAGETYPE integer, ZGROUPMEMBER integer, ZPUSHNAME text, ZSORT integer, ZMEDIAITEM integer)`);
+		ZMESSAGEDATE real, ZTEXT text, ZMESSAGETYPE integer, ZGROUPMEMBER integer, ZPUSHNAME text, ZSORT integer, ZMEDIAITEM integer, ZSTANZAID text)`);
 	chat.run(
-		"create table ZWAGROUPMEMBER (Z_PK integer primary key, ZCONTACTNAME text, ZFIRSTNAME text, ZMEMBERJID text)",
+		"create table ZWAGROUPMEMBER (Z_PK integer primary key, ZCONTACTNAME text, ZFIRSTNAME text, ZMEMBERJID text, ZCHATSESSION integer, ZISACTIVE integer, ZISADMIN integer)",
 	);
 	chat.run("create table ZWAPROFILEPUSHNAME (Z_PK integer primary key, ZJID text, ZPUSHNAME text)");
 	chat.run(
@@ -42,14 +42,17 @@ export function makeFakeWhatsApp(dir: string) {
 	session.run(FAKE.pinned, 0, "100000000000006@lid", "Fábio Melo", 0, 4_100_000_000); // pinned: far future
 
 	// like the real app: ZCONTACTNAME is empty, the name comes from the member jid
-	chat.run("insert into ZWAGROUPMEMBER values (1, '', null, '100000000000007@lid')"); // push name
-	chat.run("insert into ZWAGROUPMEMBER values (2, '', null, '100000000000006@lid')"); // address book
-	chat.run("insert into ZWAGROUPMEMBER values (3, '', null, '5511900000008@s.whatsapp.net')"); // number only
+	const member = chat.prepare("insert into ZWAGROUPMEMBER values (?, '', null, ?, ?, ?, ?)"); // pk, jid, chat, active, admin
+	member.run(1, "100000000000007@lid", FAKE.group, 1, 0); // push name; phone from LID.sqlite
+	member.run(2, "100000000000006@lid", FAKE.group, 1, 1); // address book; admin
+	member.run(3, "5511900000008@s.whatsapp.net", FAKE.group, 1, 0); // number only
+	member.run(4, "100000000000009@lid", FAKE.group, 0, 0); // left the group
+	member.run(5, "100000000000010@lid", FAKE.group, 1, 0); // LID.sqlite gives it member 3's number: ambiguous
 	chat.run("insert into ZWAPROFILEPUSHNAME values (1, '100000000000007@lid', 'Carla Dias')");
 	chat.run("insert into ZWAMEDIAITEM values (1, 'Media/fake/photo.jpg', null, 'olha  isso')");
 
 	let sort = 0;
-	const msg = chat.prepare("insert into ZWAMESSAGE values (null, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+	const msg = chat.prepare("insert into ZWAMESSAGE values (null, ?, ?, ?, ?, ?, ?, ?, ?, ?, null)");
 	const add = (
 		pk: number,
 		mine: boolean,
@@ -95,4 +98,13 @@ export function makeFakeWhatsApp(dir: string) {
 	contact.run("5511900000002@s.whatsapp.net", null, "Bruno Lima");
 	contact.run("5511900000006@s.whatsapp.net", "100000000000006@lid", "Fábio Melo");
 	contacts.close();
+
+	const lid = new Database(`${dir}/LID.sqlite`, { create: true });
+	lid.run(
+		"create table ZWAZACCOUNT (Z_PK integer primary key, ZIDENTIFIER text, ZPHONENUMBER text)",
+	);
+	const account = lid.prepare("insert into ZWAZACCOUNT values (null, ?, ?)");
+	account.run("100000000000007@lid", "5511900000007");
+	account.run("100000000000010@lid", "5511900000008");
+	lid.close();
 }

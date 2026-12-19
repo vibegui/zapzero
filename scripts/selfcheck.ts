@@ -24,7 +24,7 @@ try {
 	const { cohorts } = await import("../server/stats.ts");
 
 	const hash = () =>
-		["ChatStorage.sqlite", "ContactsV2.sqlite"].map((f) =>
+		["ChatStorage.sqlite", "ContactsV2.sqlite", "LID.sqlite"].map((f) =>
 			new Bun.CryptoHasher("sha256").update(readFileSync(`${waDir}/${f}`)).digest("hex"),
 		);
 	const before = hash();
@@ -63,6 +63,40 @@ try {
 		["+5511900000008", "Fábio Melo", "Carla Dias"],
 		"group senders named (number, address book, push name), system message skipped",
 	);
+	// reading a group in full: groups, messages by cursor, members with phones
+	eq(
+		wa.groups(),
+		[{ pk: FAKE.group, jid: "120363000000000001@g.us", name: "Família Teste" }],
+		"groups",
+	);
+	const page = wa.messagesAfter(FAKE.group, 0, 500);
+	eq(
+		page.map((m) => [m.author, m.authorName, m.text]),
+		[
+			["5511900000008@s.whatsapp.net", "+5511900000008", "Quem leva o bolo no domingo?"],
+			["100000000000006@lid", "Fábio Melo", "Eu faço o café"],
+			["100000000000007@lid", "Carla Dias", "Eu levo!"],
+		],
+		"group messages ascending, system row skipped",
+	);
+	eq(
+		wa.messagesAfter(FAKE.group, page[0]!.pk, 1).map((m) => m.pk),
+		[page[1]!.pk],
+		"cursor + limit",
+	);
+	eq(
+		wa.members(FAKE.group).map((m) => [m.id, m.name, m.admin, m.active, m.phone]),
+		[
+			["100000000000007@lid", "~Carla Dias", false, true, "5511900000007"],
+			["100000000000006@lid", "Fábio Melo", true, true, "5511900000006"],
+			["5511900000008@s.whatsapp.net", null, false, true, null],
+			["100000000000009@lid", null, false, false, null],
+			["100000000000010@lid", null, false, true, null],
+		],
+		"members: phone from jid, address book, LID.sqlite; shared number dropped",
+	);
+	eq(wa.members(FAKE.waiting), [], "a DM has no members");
+
 	eq(wa.messages(FAKE.image)[0]?.media, true, "image message has media");
 	eq(
 		wa.messages(FAKE.image)[0]?.text,
