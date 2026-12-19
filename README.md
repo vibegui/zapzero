@@ -97,6 +97,9 @@ bun run start           # build + serve in the foreground (instead of launchd)
 launchctl kickstart -k gui/$(id -u)/dev.zapzero.server   # restart the agent after updating
 ```
 
+Reading a group in full (for a tool that keeps its own copy, e.g. a group's member directory), token-gated and read-only:
+`GET /api/groups` (pk, jid, name), `GET /api/chat/<pk>/messages?after=<msg pk>&limit=<≤500>` (ascending by pk: a cursor), `GET /api/chat/<pk>/members` (`{ owner, members: [{ id, name, admin, active, phone }] }`; a number two members share is dropped). `POST /api/snapshot` first for a fresh copy.
+
 Settings live in `.env` (see `.env.example`): models, port, refresh interval, data dir.
 
 ### Uninstall
@@ -151,8 +154,9 @@ Upload it to the GitHub release as `zapzero-mac.dmg`.
 | ------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | ChatStorage.sqlite | `ZWACHATSESSION`        | one row per chat: `ZSESSIONTYPE`, `ZCONTACTJID`, `ZPARTNERNAME`, `ZUNREADCOUNT`, `ZARCHIVED`, `ZLASTMESSAGE`, `ZREMOVED`, `ZHIDDEN` |
 |                    | `ZWAMESSAGE`            | `ZCHATSESSION`, `ZISFROMME`, `ZMESSAGEDATE`, `ZMESSAGETYPE`, `ZTEXT`, `ZPUSHNAME`, `ZGROUPMEMBER`                                   |
-|                    | `ZWAGROUPMEMBER`        | `ZCONTACTNAME`, `ZMEMBERJID`                                                                                                        |
+|                    | `ZWAGROUPMEMBER`        | `ZCONTACTNAME`, `ZMEMBERJID`, `ZCHATSESSION`, `ZISACTIVE`, `ZISADMIN`                                                               |
 | ContactsV2.sqlite  | `ZWAADDRESSBOOKCONTACT` | `ZWHATSAPPID` (phone jid), `ZLID`, `ZFULLNAME`                                                                                      |
+| LID.sqlite         | `ZWAZACCOUNT`           | `ZIDENTIFIER` (`…@lid`) → `ZPHONENUMBER`: the number behind a group member's `@lid` (optional, newer builds)                        |
 
 Encoding details:
 

@@ -1,6 +1,6 @@
 // Reads the read-only snapshot of WhatsApp Desktop's database. Never touches the app's own files except to copy them.
 import { Database } from "bun:sqlite";
-import { renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, renameSync, rmSync, statSync } from "node:fs";
 import { DATA, WA_DIR } from "./env.ts";
 
 const COCOA = 978307200;
@@ -17,7 +17,7 @@ const KINDS: Record<number, string> = {
 };
 
 /**
- * Copies ChatStorage + ContactsV2 over a mode=ro connection, then swaps atomically. `VACUUM INTO` reads the
+ * Copies ChatStorage + ContactsV2 (+ LID.sqlite, the lid -> phone table, when this WhatsApp build has it) over a mode=ro connection, then swaps atomically. `VACUUM INTO` reads the
  * whole database in one read transaction: `.backup` restarts every time WhatsApp writes, and on a busy
  * database it never finished (it held the server for 20+ min). Async with a time limit, so it can't block.
  */
@@ -34,28 +34,33 @@ async function copy(limitMs: number) {
 	for (const [src, dest] of [
 		["ChatStorage.sqlite", "chat.sqlite"],
 		["ContactsV2.sqlite", "contacts.sqlite"],
+		["LID.sqlite", "lid.sqlite"],
 	] as const) {
-		const tmp = `${DATA}/${dest}.tmp`;
-		rmSync(tmp, { force: true }); // VACUUM INTO refuses an existing file
-		const p = Bun.spawn(
-			[
-				"sqlite3",
-				"-cmd",
-				".timeout 10000",
-				`file:${WA_DIR}/${src}?mode=ro`,
-				`VACUUM INTO '${tmp}'`,
-			],
-			{ stdout: "ignore", stderr: "pipe" },
-		);
-		const timer = setTimeout(() => p.kill(), limitMs);
-		const err = await new Response(p.stderr).text();
-		clearTimeout(timer);
-		if ((await p.exited) !== 0)
-			throw new Error(
-				`snapshot ${src}: ${p.signalCode ? `no answer in ${limitMs / 1000}s` : err.slice(0, 300)}`,
-			);
-		renameSync(tmp, `${DATA}/${dest}`);
+		if (src === "LID.sqlite" && !existsSync(`${WA_DIR}/${src}`)) continue; // older builds: no lid -> phone table
+		try {
+			await copyOne(src, dest, limitMs);
+		} catch (e) {
+			if (src !== "LID.sqlite") throw e;
+			console.warn((e as Error).message); // optional: phones only, never stops the snapshot
+		}
 	}
+}
+
+async function copyOne(src: string, dest: string, limitMs: number) {
+	const tmp = `${DATA}/${dest}.tmp`;
+	rmSync(tmp, { force: true }); // VACUUM INTO refuses an existing file
+	const p = Bun.spawn(
+		["sqlite3", "-cmd", ".timeout 10000", `file:${WA_DIR}/${src}?mode=ro`, `VACUUM INTO '${tmp}'`],
+		{ stdout: "ignore", stderr: "pipe" },
+	);
+	const timer = setTimeout(() => p.kill(), limitMs);
+	const err = await new Response(p.stderr).text();
+	clearTimeout(timer);
+	if ((await p.exited) !== 0)
+		throw new Error(
+			`snapshot ${src}: ${p.signalCode ? `no answer in ${limitMs / 1000}s` : err.slice(0, 300)}`,
+		);
+	renameSync(tmp, `${DATA}/${dest}`);
 }
 
 /**
@@ -103,6 +108,8 @@ function open() {
 	db.run(`attach database 'file:${DATA}/contacts.sqlite?mode=ro' as c`);
 	return db;
 }
+
+const hasLid = () => existsSync(`${DATA}/lid.sqlite`);
 
 export type Chat = {
 	pk: number;
@@ -355,4 +362,134 @@ export function messageLog(days: number): { pk: number; mine: boolean; at: numbe
 		.all(since);
 	db.close();
 	return rows.map((r) => ({ pk: r.pk, mine: r.mine === 1, at: r.at * 1000 }));
+}
+
+/** Every group chat: pk, jid, name. To find a group's pk by name or jid. */
+export function groups(): { pk: number; jid: string; name: string }[] {
+	return chats()
+		.filter((c) => c.group)
+		.map(({ pk, jid, name }) => ({ pk, jid, name }));
+}
+
+/** text, image, video, link, document: what a person wrote (captions count as text). No system rows. */
+const WRITTEN = "0,1,2,7,8";
+
+export type GroupMessage = {
+	pk: number;
+	id: string;
+	at: number; // ms
+	mine: boolean;
+	/** the member's jid (stable id); null for the owner's own messages */
+	author: string | null;
+	authorName: string | null;
+	text: string | null;
+};
+
+/** A chat's messages with pk > after, ascending by pk, at most `limit`: a cursor to read a chat in full. */
+export function messagesAfter(pk: number, after: number, limit: number): GroupMessage[] {
+	if (snapshotAt() == null) return [];
+	const db = open();
+	const rows = db
+		.query<
+			{
+				pk: number;
+				id: string;
+				at: number;
+				mine: number;
+				author: string | null;
+				name: string | null;
+				text: string | null;
+			},
+			[number, number, number]
+		>(
+			`select m.Z_PK pk, coalesce(m.ZSTANZAID, 'pk' || m.Z_PK) id, m.ZMESSAGEDATE + ${COCOA} at, m.ZISFROMME mine,
+			  g.ZMEMBERJID author, ${sender("g")} name,
+			  coalesce(nullif(m.ZTEXT, ''), ${caption("m", "i")}) text
+			from ZWAMESSAGE m left join ZWAGROUPMEMBER g on g.Z_PK = m.ZGROUPMEMBER
+			left join ZWAMEDIAITEM i on i.Z_PK = m.ZMEDIAITEM
+			where m.ZCHATSESSION = ? and m.Z_PK > ? and m.ZMESSAGETYPE in (${WRITTEN}) order by m.Z_PK limit ?`,
+		)
+		.all(pk, after, limit);
+	db.close();
+	return rows.map((r) => ({
+		pk: r.pk,
+		id: r.id,
+		at: Math.floor(r.at * 1000),
+		mine: r.mine === 1,
+		author: r.mine === 1 ? null : r.author,
+		authorName: r.mine === 1 ? null : r.name,
+		text: r.text,
+	}));
+}
+
+export type Member = {
+	id: string; // member jid
+	name: string | null;
+	admin: boolean;
+	active: boolean;
+	/** digits only; null when unknown or when two members resolve to the same number (ambiguous) */
+	phone: string | null;
+};
+
+/**
+ * A group's member list. Name: group contact name, address book, then "~push name". Phone: the jid itself,
+ * else the address book, else LID.sqlite's lid -> phone table (ZWAZACCOUNT).
+ */
+export function members(pk: number): Member[] {
+	if (snapshotAt() == null) return [];
+	const lid = hasLid();
+	const db = open();
+	if (lid) db.run(`attach database 'file:${DATA}/lid.sqlite?mode=ro' as l`);
+	const rows = db
+		.query<
+			{
+				id: string;
+				name: string | null;
+				admin: number | null;
+				active: number | null;
+				phone: string | null;
+			},
+			[number]
+		>(
+			`select g.ZMEMBERJID id, g.ZISADMIN admin, g.ZISACTIVE active,
+			  coalesce(nullif(g.ZCONTACTNAME, ''),
+			    (select nullif(a.ZFULLNAME, '') from c.ZWAADDRESSBOOKCONTACT a where a.ZLID = g.ZMEMBERJID or a.ZWHATSAPPID = g.ZMEMBERJID limit 1),
+			    (select '~' || nullif(p.ZPUSHNAME, '') from ZWAPROFILEPUSHNAME p where p.ZJID = g.ZMEMBERJID limit 1)) name,
+			  case when g.ZMEMBERJID like '%@s.whatsapp.net' then g.ZMEMBERJID
+			    else coalesce((select a.ZWHATSAPPID from c.ZWAADDRESSBOOKCONTACT a where a.ZLID = g.ZMEMBERJID and a.ZWHATSAPPID like '%@s.whatsapp.net' limit 1),
+			      ${lid ? "(select nullif(z.ZPHONENUMBER, '') from l.ZWAZACCOUNT z where z.ZIDENTIFIER = g.ZMEMBERJID order by z.Z_PK desc limit 1)" : "null"}) end phone
+			from ZWAGROUPMEMBER g where g.ZCHATSESSION = ? and g.ZMEMBERJID is not null`,
+		)
+		.all(pk);
+	db.close();
+	const out = rows.map((r) => ({
+		id: r.id,
+		name: r.name,
+		admin: r.admin === 1,
+		active: r.active === 1,
+		phone: r.phone ? r.phone.split("@")[0]!.replace(/\D/g, "") || null : null,
+	}));
+	// a number on two members can't tell them apart: nobody gets it
+	const seen = new Map<string, number>();
+	for (const m of out) if (m.phone) seen.set(m.phone, (seen.get(m.phone) ?? 0) + 1);
+	for (const m of out) if (m.phone && seen.get(m.phone)! > 1) m.phone = null;
+	return out;
+}
+
+let own: string | null = null;
+/** The owner's own number (digits), from WhatsApp's preferences; null if unknown. */
+export function ownPhone(): string | null {
+	if (own) return own;
+	const p = Bun.spawnSync([
+		"plutil",
+		"-extract",
+		"OwnJabberID",
+		"raw",
+		"-o",
+		"-",
+		`${WA_DIR}/Library/Preferences/group.net.whatsapp.WhatsApp.shared.plist`,
+	]);
+	if (p.exitCode !== 0) return null;
+	own = p.stdout.toString().trim().split("@")[0]!.replace(/\D/g, "") || null;
+	return own;
 }
